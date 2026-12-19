@@ -209,7 +209,7 @@ func (a *dashboardAPI) connectors(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"connectors": list})
 }
 
-// license mirrors the /api/v1/me trial conventions, adds the paid-license
+// license reports personal access and paid-license
 // slot state, and includes owner identity, subscription, transfer, recovery,
 // and usage counters.
 func (a *dashboardAPI) license(w http.ResponseWriter, r *http.Request) {
@@ -218,25 +218,17 @@ func (a *dashboardAPI) license(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	identity, err := a.identities.RobloxIdentity(r.Context(), userID)
+	identity, err := a.identities.AccountIdentity(r.Context(), userID)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "license unavailable")
 		return
 	}
 	decision, err := a.entitlements.Authorize(r.Context(), entitlement.Subject{
-		UserID: userID, Provider: "roblox", ProviderSubject: identity.Subject,
+		UserID: userID, Provider: identity.Provider, ProviderSubject: identity.Subject,
 	})
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "license unavailable")
 		return
-	}
-	var trial any
-	if decision.Entitlement.ID != "" {
-		trial = map[string]any{
-			"active":     decision.Active,
-			"started_at": decision.Entitlement.StartedAt.UTC().Format(timeFormat),
-			"ends_at":    decision.Entitlement.EndsAt.UTC().Format(timeFormat),
-		}
 	}
 	row, err := a.store.License(r.Context(), userID)
 	if err != nil {
@@ -257,7 +249,7 @@ func (a *dashboardAPI) license(w http.ResponseWriter, r *http.Request) {
 			"usage_last_7d":   row.UsageLast7Days,
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"trial": trial, "license": license})
+	writeJSON(w, http.StatusOK, map[string]any{"access": map[string]any{"active": decision.Active, "type": "personal"}, "license": license})
 }
 
 // diagnostics serves the owner's service-side diagnostics summary: database

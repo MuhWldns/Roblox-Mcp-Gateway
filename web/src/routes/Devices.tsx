@@ -318,7 +318,7 @@ export default function Devices() {
             <Link to="/download" className="text-red hover:text-red-hover font-medium">
               Download Buildly Companion
             </Link>{" "}
-            and connect your first PC — connecting is what starts your free trial.
+            and connect your first PC to Buildly.
           </p>
         </div>
       ) : null}
@@ -379,7 +379,7 @@ export default function Devices() {
               {device.status === "revoked" ? (
                 <p className="mt-4 rounded-md border border-warning bg-warning-bg px-4 py-3 text-sm text-navy">
                   This device cannot reconnect or pair again while revoked. Contact
-                  an admin for help. Your trial keeps its original expiry; revoking
+                  an admin for help. Your access remains personal; revoking
                   does not restart it or free a license slot.
                 </p>
               ) : null}
@@ -501,7 +501,7 @@ export default function Devices() {
                 temporarily, close the Bridge instead.
               </p>
               <p data-testid="revoke-slot-warning">
-                Your trial keeps running with the same expiry; it is not reset or
+                Your access remains available; it is not affected or
                 paused. Any license slot occupied by this device stays used.
               </p>
             </>

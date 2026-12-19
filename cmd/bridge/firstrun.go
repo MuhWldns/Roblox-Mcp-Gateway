@@ -32,7 +32,7 @@ import (
 // BRIDGE_GATEWAY_URL environment variable overrides it for testing and
 // staging; every other BRIDGE_* variable stays reserved for the explicit
 // modes.
-const defaultGatewayURL = "wss://mcp.rbxskuy.web.id/bridge"
+var defaultGatewayURL = "wss://mcp.rbxskuy.web.id/bridge" // Override via -X for dedicated gateway builds.
 
 // launcherCandidates are the well-known install locations of the official
 // Roblox Studio MCP launcher, probed in order. The list covers the standard
@@ -77,7 +77,7 @@ func runSmart(ctx context.Context) {
 // returned, never swallowed: a wrong launcher path or a rejected enrollment
 // must stop the run, not silently degrade.
 func runSmartFlow(ctx context.Context, deps firstRunDeps) error {
-	dir, err := bridgeconfig.Dir()
+	dir, err := bridgeProfileDir()
 	if err != nil {
 		return fmt.Errorf("locate configuration directory: %w", err)
 	}

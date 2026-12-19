@@ -3,15 +3,13 @@ import { Link, Navigate } from "react-router";
 import {
   getDownloadMetadata,
   getMeSnapshot,
-  trialDaysRemaining,
   type DownloadMetadata,
   type MeSnapshot,
   UnauthorizedError,
 } from "../api/client";
 
 // DownloadHero is the public download page that displays the current
-// Bridge release version, download link, setup instructions, and trial
-// status for authenticated visitors.
+// Bridge release version, download link, and setup instructions.
 export default function DownloadHero() {
   const [metadata, setMetadata] = useState<DownloadMetadata | null>(null);
   const [snapshot, setSnapshot] = useState<MeSnapshot | null>(null);
@@ -60,10 +58,6 @@ export default function DownloadHero() {
     );
   }
 
-  const trial = snapshot?.me.trial ?? null;
-  const clock = snapshot?.clock ?? null;
-  const remaining =
-    trial !== null && clock !== null ? trialDaysRemaining(trial.ends_at, clock) : 0;
 
   return (
     <section aria-labelledby="download-hero-title" className="space-y-12">
@@ -90,7 +84,7 @@ export default function DownloadHero() {
         </div>
       </div>
 
-      {/* Split Grid: Download Card & Trial Status */}
+      {/* Download and setup information */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Primary Download Box (7 cols) */}
         <div className="lg:col-span-7 bg-gradient-to-b from-[#131B2B] to-[#0E1524] border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl relative overflow-hidden group">
@@ -144,38 +138,6 @@ export default function DownloadHero() {
 
         {/* Right Info Stack (5 cols) */}
         <div className="lg:col-span-5 space-y-4">
-          {/* Trial Status Card */}
-          {trial?.active ? (
-            <div data-testid="trial-state" className="bg-[#121824] border border-red/30 rounded-2xl p-6 relative overflow-hidden">
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[11px] font-bold text-red uppercase tracking-wider bg-red/10 border border-red/20 px-2.5 py-1 rounded">
-                  Active Free Trial
-                </span>
-                <span data-testid="trial-countdown" className="text-xl font-extrabold text-white">
-                  {remaining} days remaining
-                </span>
-              </div>
-              <p className="text-xs text-white/60 m-0 font-mono">
-                Valid: {trial.started_at.slice(0, 10)} → {trial.ends_at.slice(0, 10)}
-              </p>
-            </div>
-          ) : null}
-
-          {/* Trial Notice Banner */}
-          <div data-testid="trial-notice" className="bg-[#101622] border border-white/10 rounded-2xl p-6">
-            <div className="flex items-start gap-3">
-              <div className="w-7 h-7 rounded-lg bg-red/10 text-red flex items-center justify-center font-bold text-sm shrink-0">
-                🛡️
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-white mb-1">Your trial starts when you connect</h4>
-                <p className="text-xs text-white/70 leading-relaxed m-0">
-                  Downloading does not start your free trial. Your 14-day trial begins
-                  only when you connect and approve your first device.
-                </p>
-              </div>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -210,7 +172,7 @@ export default function DownloadHero() {
               </div>
               <h4 className="text-sm font-bold text-white mb-1.5">Approve your computer</h4>
               <p className="text-xs text-white/60 leading-relaxed m-0">
-                In the browser window that opens, sign in with Roblox, check the computer name, and approve it. Only approve a computer if you started the setup.
+                In the browser window that opens, sign in to Buildly if prompted. Check the computer name and approve it only if you started the setup.
               </p>
             </div>
           </div>

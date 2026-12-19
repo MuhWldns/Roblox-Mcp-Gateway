@@ -249,7 +249,7 @@ export default function AccountRecovery() {
             }}
           >
             <label htmlFor="recovery-identity">
-              Replacement Roblox identity id (optional)
+              Replacement account identity ID (optional)
             </label>
             <input
               id="recovery-identity"

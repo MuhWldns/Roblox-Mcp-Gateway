@@ -21,6 +21,7 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"robloxkit/internal/audit"
+	"robloxkit/internal/dashboardauth"
 	"robloxkit/internal/device"
 	"robloxkit/internal/entitlement"
 	"robloxkit/internal/health"
@@ -28,7 +29,6 @@ import (
 	"robloxkit/internal/mcpoauth"
 	"robloxkit/internal/metrics"
 	"robloxkit/internal/mysqlstore"
-	"robloxkit/internal/robloxauth"
 	"robloxkit/internal/session"
 )
 
@@ -234,7 +234,7 @@ func (s *routerStack) buildRouter(t *testing.T, mutate func(*httpserver.Config))
 	t.Helper()
 	cfg := &httpserver.Config{
 		Sessions:         s.sessions,
-		RobloxAuth:       &robloxauth.Handler{SuccessRedirect: "/"},
+		Login:            &dashboardauth.Service{},
 		IdentityReader:   s.deviceStore,
 		Entitlements:     s.entitlements,
 		Download:         s.download,
@@ -268,11 +268,11 @@ func mustParseURL(t *testing.T, raw string) *url.URL {
 	return parsed
 }
 
-// login provisions a Roblox identity and a live web session for it.
-func (s *routerStack) login(t *testing.T, subject string) (robloxauth.User, *http.Cookie) {
+// login provisions an account identity and a live web session for it.
+func (s *routerStack) login(t *testing.T, subject string) (dashboardauth.User, *http.Cookie) {
 	t.Helper()
-	user, err := s.identities.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{
-		Subject: subject, Username: "builder", DisplayName: "Builder " + subject,
+	user, err := s.identities.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{
+		Subject: subject, DisplayName: "Builder " + subject,
 	})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
@@ -867,7 +867,7 @@ func TestRouterRejectsMisconfiguredStacks(t *testing.T) {
 	stack := newRouterStack(t)
 	cfg := &httpserver.Config{
 		Sessions:         stack.sessions,
-		RobloxAuth:       &robloxauth.Handler{SuccessRedirect: "/"},
+		Login:            &dashboardauth.Service{},
 		IdentityReader:   stack.deviceStore,
 		Entitlements:     stack.entitlements,
 		Download:         stack.download,
@@ -1274,7 +1274,7 @@ func TestRouterServesOAuthMetadataDocuments(t *testing.T) {
 
 // dashboardFixture seeds two users with devices, Studio sessions, connector
 // grants, a trial, and a license, and returns both sessions.
-func dashboardFixture(t *testing.T, stack *routerStack) (userA robloxauth.User, sessionA *http.Cookie, userB robloxauth.User, sessionB *http.Cookie) {
+func dashboardFixture(t *testing.T, stack *routerStack) (userA dashboardauth.User, sessionA *http.Cookie, userB dashboardauth.User, sessionB *http.Cookie) {
 	t.Helper()
 	userA, sessionA = stack.login(t, "1516563360")
 	userB, sessionB = stack.login(t, "4819574472")

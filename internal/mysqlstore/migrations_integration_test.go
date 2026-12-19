@@ -11,7 +11,7 @@ import (
 
 	"github.com/go-sql-driver/mysql"
 
-	"robloxkit/internal/robloxauth"
+	"robloxkit/internal/dashboardauth"
 )
 
 func TestMigrationsCreateTrialAndBindingConstraints(t *testing.T) {
@@ -87,8 +87,8 @@ func TestMigrationsCreateTrialAndBindingConstraints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read migration version: %v", err)
 	}
-	if version != 8 {
-		t.Fatalf("migration version = %d, want 8", version)
+	if version != 9 {
+		t.Fatalf("migration version = %d, want 9", version)
 	}
 	assertNamedUniqueIndex(t, db, "devices", "uq_devices_fingerprint", "fingerprint_hash")
 	assertBinaryDigest(t, db, "devices", "fingerprint_hash")
@@ -103,12 +103,12 @@ func TestMigrationsPreserveCaseAndAccentExactSubjects(t *testing.T) {
 	inputs := []string{"Subject_1", "subject_1", "Śubject_1"}
 	users := make(map[string]struct{}, len(inputs))
 	for _, subject := range inputs {
-		user, err := store.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: subject, DisplayName: subject})
+		user, err := store.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: subject, DisplayName: subject})
 		if err != nil {
 			t.Fatalf("upsert subject %q: %v", subject, err)
 		}
-		if user.RobloxSubject != subject {
-			t.Fatalf("subject %q returned mapped subject %q", subject, user.RobloxSubject)
+		if user.Subject != subject {
+			t.Fatalf("subject %q returned mapped subject %q", subject, user.Subject)
 		}
 		users[user.ID] = struct{}{}
 	}

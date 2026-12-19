@@ -1,0 +1,27 @@
+{
+  "name": "robloxkit-wasm-trial-bd19a5",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-08-06",
+  "workers_dev": true,
+  "build": { "command": "node prepare.mjs" },
+  "preview_urls": false,
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [{"name": "GATEWAY", "class_name": "GatewayDurableObject"}]
+  },
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["GatewayDurableObject"]}],
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "robloxkit-go-trial-bd19a5",
+    "database_id": "5d594e97-83c7-4dfd-a7db-48b9dfd17fe7",
+    "migrations_dir": "../d1"
+  }],
+  "vars": {
+    "PUBLIC_APP_URL": "https://robloxkit-wasm-trial-bd19a5.sintaacantik980.workers.dev"
+  }
+}
+

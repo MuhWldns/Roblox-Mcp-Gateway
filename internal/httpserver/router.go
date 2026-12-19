@@ -1,4 +1,4 @@
-// Package httpserver composes the public gateway routes: Roblox login and
+// Package httpserver composes the public gateway routes: dashboard login and
 // logout, the authenticated Bridge download, the device enrollment approval
 // flow, the session-owned dashboard API, the liveness and readiness probes,
 // and the OAuth discovery documents — under an exact-origin CORS policy and
@@ -27,7 +27,6 @@ import (
 	"robloxkit/internal/health"
 	"robloxkit/internal/mcpoauth"
 	"robloxkit/internal/metrics"
-	"robloxkit/internal/robloxauth"
 	"robloxkit/internal/session"
 )
 
@@ -37,9 +36,9 @@ var ErrInvalidConfig = errors.New("httpserver: invalid router configuration")
 // timeFormat serializes timestamps for browser clients.
 const timeFormat = "2006-01-02T15:04:05Z07:00"
 
-// IdentityReader reads the browser-visible Roblox identity of a user.
+// IdentityReader reads the browser-visible account identity of a user.
 type IdentityReader interface {
-	RobloxIdentity(ctx context.Context, userID string) (device.RobloxIdentity, error)
+	AccountIdentity(ctx context.Context, userID string) (device.AccountIdentity, error)
 }
 
 // Entitlements evaluates the entitlement window of a subject.
@@ -50,7 +49,7 @@ type Entitlements interface {
 // Config wires the router to the assembled application parts.
 type Config struct {
 	Sessions         *session.Service
-	RobloxAuth       *robloxauth.Handler
+	Login            DashboardLogin
 	IdentityReader   IdentityReader
 	Entitlements     Entitlements
 	Download         *device.DownloadHandler
@@ -128,8 +127,11 @@ func NewRouter(cfg Config) (http.Handler, error) {
 	if cfg.Sessions == nil {
 		invalid = append(invalid, "sessions service is required")
 	}
-	if cfg.RobloxAuth == nil {
-		invalid = append(invalid, "roblox auth handler is required")
+	if cfg.AllowedOrigin == nil {
+		invalid = append(invalid, "allowed origin is required")
+	}
+	if cfg.Login == nil {
+		invalid = append(invalid, "dashboard login service is required")
 	}
 	if cfg.IdentityReader == nil {
 		invalid = append(invalid, "identity reader is required")
@@ -199,8 +201,10 @@ func NewRouter(cfg Config) (http.Handler, error) {
 
 	// Browser API subtree. The CSRF double-submit guard wraps the whole
 	api := http.NewServeMux()
-	api.Handle("/api/v1/auth/roblox/login", limit(ClassLogin, RemotePrincipal, http.HandlerFunc(cfg.RobloxAuth.Begin)))
-	api.Handle("/api/v1/auth/roblox/callback", limit(ClassLogin, RemotePrincipal, http.HandlerFunc(cfg.RobloxAuth.Callback)))
+	login := &loginHandler{auth: cfg.Login, sessions: cfg.Sessions, origin: cfg.AllowedOrigin.String()}
+	api.Handle("GET /api/v1/auth/login/csrf", limit(ClassLogin, RemotePrincipal, http.HandlerFunc(csrf.Issue)))
+	api.Handle("POST /api/v1/auth/login", limit(ClassLogin, RemotePrincipal, login))
+	api.Handle("POST /api/v1/auth/register", limit(ClassLogin, RemotePrincipal, login))
 	api.Handle("/api/v1/auth/logout", logout)
 	api.Handle("/api/v1/me", me)
 	api.Handle("/api/v1/csrf", requireSession(cfg.Sessions, http.HandlerFunc(csrf.Issue)))
@@ -241,7 +245,6 @@ func NewRouter(cfg Config) (http.Handler, error) {
 		api.Handle("GET /api/v1/admin/users", adminBound(admin.listUsers))
 		api.Handle("GET /api/v1/admin/users/{user_id}/transfer-preview", adminBound(admin.transferPreview))
 		api.Handle("GET /api/v1/admin/users/{user_id}/recovery-preview", adminBound(admin.recoveryPreview))
-		api.Handle("GET /api/v1/admin/users/{user_id}/trial-preview", adminBound(admin.trialPreview))
 		if cfg.Metrics != nil {
 			api.Handle("GET /api/v1/admin/metrics", adminBound(func(w http.ResponseWriter, _ *http.Request) {
 				writeJSON(w, http.StatusOK, cfg.Metrics())
@@ -249,7 +252,6 @@ func NewRouter(cfg Config) (http.Handler, error) {
 		}
 		api.Handle("POST /api/v1/admin/transfers", adminBound(admin.transfer))
 		api.Handle("POST /api/v1/admin/recoveries", adminBound(admin.recover))
-		api.Handle("POST /api/v1/admin/trial-extensions", adminBound(admin.extend))
 		api.Handle("POST /api/v1/admin/devices/restore", adminBound(admin.restoreDevice))
 		api.Handle("POST /api/v1/admin/devices/disconnect", adminBound(admin.disconnectDevice))
 	}
@@ -376,7 +378,7 @@ func sessionUserID(r *http.Request) (string, error) {
 	return userID, nil
 }
 
-// meHandler serves the session user's identity and trial state. It never
+// meHandler serves the session user's identity and personal access state. It never
 // returns tokens or provider credentials.
 type meHandler struct {
 	identities  IdentityReader
@@ -389,32 +391,24 @@ func (h *meHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	identity, err := h.identities.RobloxIdentity(r.Context(), userID)
+	identity, err := h.identities.AccountIdentity(r.Context(), userID)
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "identity unavailable")
 		return
 	}
 	decision, err := h.entitlement.Authorize(r.Context(), entitlement.Subject{
-		UserID: userID, Provider: "roblox", ProviderSubject: identity.Subject,
+		UserID: userID, Provider: identity.Provider, ProviderSubject: identity.Subject,
 	})
 	if err != nil {
 		writeAPIError(w, http.StatusInternalServerError, "entitlement unavailable")
 		return
-	}
-	var trial any
-	if decision.Entitlement.ID != "" {
-		trial = map[string]any{
-			"active":     decision.Active,
-			"started_at": decision.Entitlement.StartedAt.UTC().Format(timeFormat),
-			"ends_at":    decision.Entitlement.EndsAt.UTC().Format(timeFormat),
-		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"user_id":      userID,
 		"display_name": identity.DisplayName,
-		"trial":        trial,
+		"access":       map[string]any{"active": decision.Active, "type": "personal"},
 	})
 }
 

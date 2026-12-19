@@ -110,12 +110,20 @@ describe("onboarding web flow", () => {
     vi.useRealTimers();
   });
 
-  it("redirects unauthenticated visitors to the login page", async () => {
-    installFetch({ [meUrl]: { status: 401 } });
+  it("returns visitors to the download page after signing in", async () => {
+    installFetch({
+      [meUrl]: [{ status: 401 }, { status: 401 }, { json: freshMe }],
+      "GET /api/v1/auth/login/csrf": { json: { csrf_token: "login-token" } },
+      "POST /api/v1/auth/login": { status: 204 },
+      [metadataUrl]: { json: metadata },
+    });
 
     renderAt("/download", <Download />);
 
-    expect((await screen.findByRole("link", { name: /continue with/i })).getAttribute("href")).toBe("/api/v1/auth/roblox/login?next=%2Fdownload");
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "owner@example.com" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "example passphrase" } });
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByTestId("download-link")).getAttribute("href")).toBe("/api/v1/bridge/download");
   });
 
 

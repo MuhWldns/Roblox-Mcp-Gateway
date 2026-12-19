@@ -16,7 +16,6 @@ import Login from "./routes/Login";
 import Privacy from "./routes/Privacy";
 import Terms from "./routes/Terms";
 import Studios from "./routes/Studios";
-import TrialExtension from "./routes/TrialExtension";
 import DeviceTransfer from "./routes/DeviceTransfer";
 import Setup from "./routes/Setup";
 import Dashboard from "./routes/Dashboard";
@@ -51,7 +50,6 @@ const dashboardSections: RouteObject[] = [
 		{ path: "metrics", element: <AdminMetrics /> },
       { path: "transfer", element: <DeviceTransfer /> },
       { path: "recovery", element: <AccountRecovery /> },
-      { path: "extension", element: <TrialExtension /> },
     ],
   },
 ];

@@ -232,33 +232,6 @@ func (s *EntitlementStore) BindFirstDevice(ctx context.Context, now time.Time, i
 	if deviceUserID != "" && deviceUserID != in.UserID {
 		return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: device %s: %w", in.DeviceID, entitlement.ErrDeviceOwnedByOther)
 	}
-	endsAt = now.Add(entitlement.TrialWindow)
-	trialID, err = identityUUID()
-	if err != nil {
-		return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: generate trial id: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO trial_entitlements (id, user_id, started_at, ends_at) VALUES (?, ?, ?, ?)`,
-		trialID, in.UserID, now, endsAt,
-	); err != nil {
-		if isMySQLDuplicate(err) {
-			return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: user %s already used the trial: %w", in.UserID, entitlement.ErrTrialAlreadyUsed)
-		}
-		return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: insert trial entitlement: %w", err)
-	}
-	trialIdentityID, err := identityUUID()
-	if err != nil {
-		return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: generate trial identity id: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO trial_entitlement_identities (id, trial_entitlement_id, user_id, provider, provider_subject) VALUES (?, ?, ?, ?, ?)`,
-		trialIdentityID, trialID, in.UserID, in.Provider, in.ProviderSubject,
-	); err != nil {
-		if isMySQLDuplicate(err) {
-			return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: subject %s already used the trial: %w", in.ProviderSubject, entitlement.ErrTrialAlreadyUsed)
-		}
-		return entitlement.Entitlement{}, entitlement.Binding{}, fmt.Errorf("mysqlstore: insert trial identity: %w", err)
-	}
 	name := in.Name
 	if name == "" {
 		name = in.DeviceID
@@ -317,11 +290,11 @@ func (s *EntitlementStore) BindFirstDevice(ctx context.Context, now time.Time, i
 	}
 	if err := s.recordAudit(ctx, tx, audit.Event{
 		Actor:         audit.Actor{UserID: in.UserID, Kind: audit.ActorUser},
-		Action:        "trial.start",
+		Action:        "device.bind",
 		CorrelationID: correlation,
 		UserID:        in.UserID,
-		TargetType:    "trial_entitlement",
-		TargetID:      trialID,
+		TargetType:    "device",
+		TargetID:      in.DeviceID,
 		After:         map[string]string{"user_id": in.UserID, "device_id": in.DeviceID},
 		CreatedAt:     now,
 	}); err != nil {
@@ -330,9 +303,8 @@ func (s *EntitlementStore) BindFirstDevice(ctx context.Context, now time.Time, i
 	if err := s.commit(tx, "first device binding"); err != nil {
 		return entitlement.Entitlement{}, entitlement.Binding{}, err
 	}
-	ent := entitlement.Entitlement{ID: trialID, UserID: in.UserID, StartedAt: now, EndsAt: endsAt}
 	binding := entitlement.Binding{UserID: in.UserID, DeviceID: in.DeviceID, Status: "active"}
-	return ent, binding, nil
+	return entitlement.Entitlement{}, binding, nil
 }
 
 // Authorize evaluates the subject's trial window and licenses. It never
@@ -347,29 +319,8 @@ func (s *EntitlementStore) Authorize(ctx context.Context, now time.Time, subject
 	}
 	defer tx.Rollback()
 
-	var (
-		ent                         entitlement.Entitlement
-		extensionReason, extendedBy sql.NullString
-		hasTrial                    bool
-	)
-	err = tx.QueryRowContext(ctx,
-		`SELECT id, user_id, started_at, ends_at, extension_reason, extended_by FROM trial_entitlements WHERE user_id = ?`,
-		subject.UserID,
-	).Scan(&ent.ID, &ent.UserID, &ent.StartedAt, &ent.EndsAt, &extensionReason, &extendedBy)
-	switch {
-	case err == nil:
-		hasTrial = true
-		ent.ExtensionReason = extensionReason.String
-		ent.ExtendedBy = extendedBy.String
-	case errors.Is(err, sql.ErrNoRows):
-	default:
-		return entitlement.Decision{}, fmt.Errorf("mysqlstore: read trial entitlement for %s: %w", subject.UserID, err)
-	}
-	trialActive := hasTrial && now.Before(ent.EndsAt)
-
-	// The license source is evaluated regardless of the trial so the decision
-	// exposes which window is active: binding-gated surfaces only accept
-	// license-only access with a paid slot binding.
+	// Personal-use access has no expiry. Retained historical trial rows are
+	// informational only and never gate an account.
 	var activeLicenses int
 	if err := tx.QueryRowContext(ctx,
 		`SELECT COUNT(*) FROM licenses WHERE user_id = ? AND status = 'active'`,
@@ -380,10 +331,8 @@ func (s *EntitlementStore) Authorize(ctx context.Context, now time.Time, subject
 	licenseActive := activeLicenses > 0
 
 	return entitlement.Decision{
-		Active:        trialActive || licenseActive,
-		TrialActive:   trialActive,
+		Active:        true,
 		LicenseActive: licenseActive,
-		Entitlement:   ent,
 	}, nil
 }
 

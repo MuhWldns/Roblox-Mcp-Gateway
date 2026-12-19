@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## Task delegation
+
+The primary agent coordinates the work and reports results. Delegate all tasks, including research, implementation, review, and verification, to `gpt-6-luna` subagents with `medium` reasoning whenever available.
+
 ## Project Overview
 **RobloxKit / Roblox MCP Gateway** is a secure, remote bridge connecting AI clients (ChatGPT, Claude) to local Roblox Studio instances over the Model Context Protocol (MCP).
 - **Core Problem Solved**: Allows remote AI assistants to safely interact with a user's locally running Roblox Studio via an outbound-only WebSocket bridge, without exposing local network ports.

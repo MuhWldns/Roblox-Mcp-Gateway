@@ -1474,34 +1474,7 @@ func TestMCPProtocolVersionInjectionPreserved(t *testing.T) {
 	})
 	authenticated := bearerAuth(g.admission(receiver))
 	core := g.withCorrelationHeader(g.originGate(g.bearerPresence(authenticated)))
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		bodyBytes, _ := io.ReadAll(r.Body)
-		if len(bodyBytes) > 0 {
-			var rawMap map[string]any
-			if err := json.Unmarshal(bodyBytes, &rawMap); err == nil {
-				if params, ok := rawMap["params"].(map[string]any); ok {
-					meta, _ := params["_meta"].(map[string]any)
-					if meta == nil {
-						meta = make(map[string]any)
-					}
-					protoVer := r.Header.Get("Mcp-Protocol-Version")
-					if protoVer == "" {
-						protoVer = "2026-07-28"
-					}
-					if _, has := meta["io.modelcontextprotocol/protocolVersion"]; !has {
-						meta["io.modelcontextprotocol/protocolVersion"] = protoVer
-						params["_meta"] = meta
-						rawMap["params"] = params
-						if modified, err := json.Marshal(rawMap); err == nil {
-							bodyBytes = modified
-						}
-					}
-				}
-			}
-		}
-		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
-		core.ServeHTTP(w, r)
-	})
+	handler := g.withProtocolVersion(core)
 
 	server := httptest.NewServer(handler)
 	defer server.Close()

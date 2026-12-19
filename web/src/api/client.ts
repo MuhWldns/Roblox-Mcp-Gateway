@@ -217,6 +217,46 @@ export async function getMe(): Promise<MeResponse> {
   return request<MeResponse>("/api/v1/me");
 }
 
+export async function login(email: string, password: string): Promise<void> {
+  // Each attempt uses its own pre-session token, separate from dashboard mutations.
+  const { csrf_token } = await request<CsrfResponse>("/api/v1/auth/login/csrf", {
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!csrf_token) throw new Error("Missing sign-in token");
+  await request<void>("/api/v1/auth/login", {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrf_token,
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  // A previous browser session may have expired without an explicit logout.
+  csrfToken = null;
+}
+
+export async function register(email: string, password: string): Promise<void> {
+  // Each attempt uses its own pre-session token, separate from dashboard mutations.
+  const { csrf_token } = await request<CsrfResponse>("/api/v1/auth/login/csrf", {
+    cache: "no-store",
+    redirect: "error",
+  });
+  if (!csrf_token) throw new Error("Missing sign-in token");
+  await request<void>("/api/v1/auth/register", {
+    method: "POST",
+    redirect: "error",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrf_token,
+    },
+    body: JSON.stringify({ email, password }),
+  });
+  // A previous browser session may have expired without an explicit logout.
+  csrfToken = null;
+}
+
 async function ensureCsrf(): Promise<string> {
   if (csrfToken === null) {
     const issued = await request<CsrfResponse>("/api/v1/csrf");

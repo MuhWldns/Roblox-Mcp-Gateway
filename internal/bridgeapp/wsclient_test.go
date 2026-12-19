@@ -1184,6 +1184,54 @@ func TestRemoteBackoffRetriesWhileGatewayDown(t *testing.T) {
 	}
 }
 
+func TestRemoteWorkerHeartbeatBeforeStudioReady(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	reply := make(chan []byte, 1)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer ws.CloseNow()
+		for _, message := range []string{
+			`{"version":1,"type":"heartbeat","device_id":"other","payload":{"ping":"wrong-device"}}`,
+			`{"version":1,"type":"heartbeat","device_id":"dev","payload":{"ping":""}}`,
+			`{"version":1,"type":"heartbeat","device_id":"dev","payload":{"ping":"42","extra":"ignored"}}`,
+		} {
+			if err := ws.Write(ctx, websocket.MessageBinary, []byte(message)); err != nil {
+				t.Error(err)
+				return
+			}
+		}
+		kind, data, err := ws.Read(ctx)
+		if err != nil || kind != websocket.MessageBinary {
+			t.Errorf("heartbeat reply type = %v, error = %v", kind, err)
+			return
+		}
+		reply <- data
+	}))
+	defer server.Close()
+	s, err := dialBridge(ctx, dialConfig{
+		URL:        "wss" + strings.TrimPrefix(server.URL, "https") + "/bridge",
+		HTTPClient: server.Client(), Credential: "test", DeviceID: "dev",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.close(websocket.StatusNormalClosure, "done")
+	select {
+	case data := <-reply:
+		env, err := bridgeproto.Decode(data, s.limits)
+		if err != nil || env.Type != bridgeproto.TypeHeartbeat || env.DeviceID != "dev" || string(env.Payload) != `{"ping":"42"}` {
+			t.Fatalf("unexpected heartbeat reply %q, error = %v", data, err)
+		}
+	case <-ctx.Done():
+		t.Fatal("no heartbeat reply before Studio startup")
+	}
+}
+
 func TestRemoteBearerHeaderDialing(t *testing.T) {
 	const secret = "tok_bridge_secret"
 	var mu sync.Mutex

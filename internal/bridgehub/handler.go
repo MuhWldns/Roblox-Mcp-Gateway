@@ -176,6 +176,24 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Enforce the frame bound immediately, before any application data.
 	ws.SetReadLimit(int64(h.cfg.MaxEnvelopeBytes))
+	h.serveTransport(ws, device)
+}
+
+// ServeTransport authenticates before asking the host to accept the socket.
+// The host enforces the origin and frame bounds. Live reauthentication uses
+// only the credential digest, just as it does for native upgrades.
+func (h *Hub) ServeTransport(ctx context.Context, authorization string, accept func(deviceID string) Transport) error {
+	device, err := h.auth.Authenticate(ctx, authorization)
+	if err != nil {
+		return err
+	}
+	if ws := accept(device.DeviceID); ws != nil {
+		h.serveTransport(ws, device)
+	}
+	return nil
+}
+
+func (h *Hub) serveTransport(ws Transport, device Device) {
 	conn := h.newConnection(ws, device)
 	replaced := h.registry.Register(device.DeviceID, conn)
 	if h.cfg.Metrics != nil {
@@ -260,7 +278,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.serve(conn, queueTelemetry, recordConnectOnce)
 }
 
-func (h *Hub) newConnection(ws *websocket.Conn, device Device) *Connection {
+func (h *Hub) newConnection(ws Transport, device Device) *Connection {
 	return newConnection(h.ctx, ws, device, connectionOptions{
 		queueDepth:        h.cfg.QueueDepth,
 		maxEnvelopeBytes:  h.cfg.MaxEnvelopeBytes,

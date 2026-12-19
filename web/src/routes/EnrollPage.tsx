@@ -84,8 +84,7 @@ export default function EnrollPage() {
   }, []);
 
   // Approval and first binding are distinct server events. Poll claim status as
-  // primary signal until Bridge finishes exchange and server starts the active
-  // trial or reports that a license is required. Avoid fetching /me during pending
+  // primary signal until Bridge finishes exchange. Avoid fetching /me during pending
   // status; fetch /me only when claim consumption or status change signals exchange completion.
   useEffect(() => {
     if (!approved || licenseRequired || expired) return;
@@ -109,13 +108,7 @@ export default function EnrollPage() {
           if (cancelled) return;
           if (meResult) {
             setMe(meResult);
-            if (meResult.trial?.active) {
-              if (pollTimer.current !== null) {
-                window.clearTimeout(pollTimer.current);
-                pollTimer.current = null;
-              }
-              return;
-            }
+            if (meResult) return;
           }
         } else {
           let claimResult: EnrollmentClaim | null = null;
@@ -171,13 +164,7 @@ export default function EnrollPage() {
               if (cancelled) return;
               if (meResult) {
                 setMe(meResult);
-                if (meResult.trial?.active) {
-                  if (pollTimer.current !== null) {
-                    window.clearTimeout(pollTimer.current);
-                    pollTimer.current = null;
-                  }
-                  return;
-                }
+                if (meResult) return;
               }
             } catch (meErr) {
               if (cancelled) return;
@@ -244,7 +231,7 @@ export default function EnrollPage() {
       <p className="text-text-secondary mb-2">Signed in as {me.display_name}</p>
       <p className="text-text-secondary mb-6">
         Check that the computer below is yours. Only approve it if you started this
-        setup. Your 14-day trial starts when your first computer finishes connecting.
+        setup. Approve only a computer you recognize and started pairing.
       </p>
       <Link to="/setup" className="inline-flex min-h-11 items-center mb-4 underline">Back to setup</Link>
 
@@ -348,15 +335,9 @@ export default function EnrollPage() {
           <p className="text-text-secondary mb-4">
             Keep Buildly Companion running on your computer to finish connecting.
           </p>
-          {me.trial?.active ? (
-            <p data-testid="trial-state" className="font-semibold text-navy">
-              Free trial active — ends {me.trial.ends_at.slice(0, 10)}
-            </p>
-          ) : (
-            <p role="status" className="text-text-muted italic">
-              Waiting for your computer to finish connecting…
-            </p>
-          )}
+          <p role="status" className="text-text-muted italic">
+            Waiting for your computer to finish connecting…
+          </p>
           <Link to="/setup" className="inline-flex mt-5 min-h-11 items-center rounded-md bg-red text-white px-5 font-semibold">Continue setup</Link>
         </section>
       )}

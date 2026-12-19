@@ -10,7 +10,6 @@ import {
   getStudios,
   getConnectors,
   getMeSnapshot,
-  trialDaysRemaining,
 } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
 
@@ -68,11 +67,6 @@ export default function Dashboard() {
   const activeStudios = studios?.filter((s) => s.status === "active" && !s.ended_at) ?? [];
   const activeConnectors = connectors?.filter((c) => !c.revoked_at) ?? [];
 
-  const trial = meSnapshot?.me.trial;
-  const daysLeft =
-    trial?.active && trial.ends_at && meSnapshot
-      ? trialDaysRemaining(trial.ends_at, meSnapshot.clock)
-      : null;
 
   return (
     <section aria-labelledby="dashboard-title" className="animate-[pageEnter_200ms_ease] max-w-4xl">
@@ -177,13 +171,7 @@ export default function Dashboard() {
                 </span>
               </div>
               <div className="text-lg font-bold text-navy">
-                {trial?.active ? (
-                  <span className="text-emerald-600 font-extrabold">
-                    {daysLeft !== null ? `${daysLeft} days trial` : "Trial Active"}
-                  </span>
-                ) : (
-                  <span className="text-text-muted font-normal text-sm">Free / Inactive</span>
-                )}
+                <span className="text-emerald-600 font-extrabold">Personal access</span>
               </div>
               <Link to="/license" className="text-xs text-red font-semibold hover:underline mt-2 inline-block">
                 License details &rarr;

@@ -47,7 +47,7 @@ func (s *DeviceStore) InsertEnrollmentCode(ctx context.Context, code device.Enro
 }
 
 // ConsumeEnrollmentCode atomically marks an unconsumed, unexpired enrollment
-// code as consumed and returns its owner plus Roblox identity. The row lock
+// code as consumed and returns its owner plus account identity. The row lock
 // is the single-use linearization point: concurrent consumers observe either
 // the fresh row or the consumed state, never both.
 func (s *DeviceStore) ConsumeEnrollmentCode(ctx context.Context, digest [32]byte, now time.Time) (device.EnrollmentRecord, error) {
@@ -62,12 +62,12 @@ func (s *DeviceStore) ConsumeEnrollmentCode(ctx context.Context, digest [32]byte
 
 	var record device.EnrollmentRecord
 	err = tx.QueryRowContext(ctx, `
-SELECT c.id, c.user_id, i.id, i.provider_subject
+SELECT c.id, c.user_id, i.id, i.provider, i.provider_subject
 FROM device_enrollment_codes c
-JOIN user_identities i ON i.user_id = c.user_id AND i.provider = ?
+JOIN user_identities i ON i.user_id = c.user_id AND i.provider IN ('dashboard','roblox') AND i.status = 'active'
 WHERE c.code_digest = ? AND c.consumed_at IS NULL AND c.expires_at > ?
-FOR UPDATE`, robloxIdentityProvider, digest[:], now.UTC(),
-	).Scan(&record.ID, &record.UserID, &record.IdentityID, &record.ProviderSubject)
+ORDER BY i.provider, i.id LIMIT 1 FOR UPDATE`, digest[:], now.UTC(),
+	).Scan(&record.ID, &record.UserID, &record.IdentityID, &record.Provider, &record.ProviderSubject)
 	if errors.Is(err, sql.ErrNoRows) {
 		return device.EnrollmentRecord{}, s.classifyMissingCode(ctx, tx, digest, now)
 	}
@@ -102,29 +102,29 @@ func (s *DeviceStore) classifyMissingCode(ctx context.Context, tx *sql.Tx, diges
 	if !now.UTC().Before(expiresAt.Time) {
 		return device.ErrCodeExpired
 	}
-	return errors.New("mysqlstore: enrollment owner has no Roblox identity")
+	return errors.New("mysqlstore: enrollment owner has no account identity")
 }
 
-// RobloxIdentity returns the browser-visible Roblox identity metadata of an
+// AccountIdentity returns the browser-visible account identity metadata of an
 // internal user. It never returns tokens or provider credentials.
-func (s *DeviceStore) RobloxIdentity(ctx context.Context, userID string) (device.RobloxIdentity, error) {
+func (s *DeviceStore) AccountIdentity(ctx context.Context, userID string) (device.AccountIdentity, error) {
 	if err := s.check(ctx); err != nil {
-		return device.RobloxIdentity{}, err
+		return device.AccountIdentity{}, err
 	}
 	if userID == "" {
-		return device.RobloxIdentity{}, errors.New("mysqlstore: empty user id")
+		return device.AccountIdentity{}, errors.New("mysqlstore: empty user id")
 	}
-	var identity device.RobloxIdentity
+	var identity device.AccountIdentity
 	var displayName sql.NullString
 	err := s.DB.QueryRowContext(ctx,
-		`SELECT id, provider_subject, display_name FROM user_identities WHERE user_id = ? AND provider = ?`,
-		userID, robloxIdentityProvider,
-	).Scan(&identity.IdentityID, &identity.Subject, &displayName)
+		`SELECT id, provider, provider_subject, display_name FROM user_identities WHERE user_id = ? AND provider IN ('dashboard','roblox') AND status = 'active' ORDER BY provider, id LIMIT 1`,
+		userID,
+	).Scan(&identity.IdentityID, &identity.Provider, &identity.Subject, &displayName)
 	if errors.Is(err, sql.ErrNoRows) {
-		return device.RobloxIdentity{}, errors.New("mysqlstore: user has no Roblox identity")
+		return device.AccountIdentity{}, errors.New("mysqlstore: user has no account identity")
 	}
 	if err != nil {
-		return device.RobloxIdentity{}, fmt.Errorf("mysqlstore: read Roblox identity: %w", err)
+		return device.AccountIdentity{}, fmt.Errorf("mysqlstore: read account identity: %w", err)
 	}
 	identity.DisplayName = displayName.String
 	return identity, nil

@@ -1,4 +1,5 @@
 .worktrees/
+/.wrangler/
 .superpowers/
 .env*
 bin/

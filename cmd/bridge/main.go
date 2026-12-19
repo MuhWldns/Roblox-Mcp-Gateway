@@ -25,6 +25,21 @@ import (
 
 const bridgeVersion = "0.1.0"
 
+// profileNamespace is set for dedicated trial builds. It scopes config and
+// DPAPI credential files away from the normal installation.
+var profileNamespace = ""
+
+func bridgeProfileDir() (string, error) {
+	dir, err := bridgeconfig.Dir()
+	if err != nil {
+		return "", err
+	}
+	if profileNamespace == "" {
+		return dir, nil
+	}
+	return filepath.Join(dir, profileNamespace), nil
+}
+
 // Bridge run modes. The default double-click mode is smart: it runs from the
 // saved configuration or completes the first-run wizard. The explicit env
 // contract is unchanged: BRIDGE_MODE=remote selects the remote gateway mode,
@@ -217,7 +232,11 @@ func runEnrollFlow(ctx context.Context, config appconfig.Enroll, out io.Writer, 
 	// this installation claims the same device. A fresh installation
 	// generates a new id and persists it BEFORE the exchange, so a lost
 	// token response cannot orphan the identity.
-	configPath, err := bridgeconfig.DefaultPath()
+	dir, err := bridgeProfileDir()
+	if err != nil {
+		return err
+	}
+	configPath := filepath.Join(dir, "config.json")
 	if err != nil {
 		return fmt.Errorf("locate configuration: %w", err)
 	}

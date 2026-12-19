@@ -6,7 +6,7 @@ import Metadata from "../components/Metadata";
 const steps = [
   {
     title: "Sign in to Buildly",
-    body: "Use your Roblox account to manage your computers and AI connections.",
+    body: "Use your email and password to manage your computers and AI connections.",
   },
   {
     title: "Connect your computer",

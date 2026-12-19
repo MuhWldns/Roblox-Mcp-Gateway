@@ -7,16 +7,16 @@ import (
 	"time"
 
 	"robloxkit/internal/credential"
+	"robloxkit/internal/dashboardauth"
 	"robloxkit/internal/device"
-	"robloxkit/internal/robloxauth"
 )
 
 func TestDeviceStoreInsertAndConsumeEnrollmentCode(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewDeviceStore(db)
 
-	user, err := NewIdentityStore(db).UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{
-		Subject: "1516563360", Username: "Builderman", DisplayName: "Builder Man",
+	user, err := NewIdentityStore(db).UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{
+		Subject: "1516563360", DisplayName: "Builder Man",
 	})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
@@ -65,7 +65,7 @@ func TestDeviceStoreInsertAndConsumeEnrollmentCode(t *testing.T) {
 func TestDeviceStoreConsumeIsSingleUse(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewDeviceStore(db)
-	user, err := NewIdentityStore(db).UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: "42"})
+	user, err := NewIdentityStore(db).UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: "42"})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
 	}
@@ -88,7 +88,7 @@ func TestDeviceStoreConsumeIsSingleUse(t *testing.T) {
 func TestDeviceStoreConsumeUnknownAndExpiredCodes(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewDeviceStore(db)
-	user, err := NewIdentityStore(db).UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: "42"})
+	user, err := NewIdentityStore(db).UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: "42"})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
 	}
@@ -114,7 +114,7 @@ func TestDeviceStoreConsumeUnknownAndExpiredCodes(t *testing.T) {
 	}
 }
 
-func TestDeviceStoreConsumeRequiresRobloxIdentity(t *testing.T) {
+func TestDeviceStoreConsumeRequiresAccountIdentity(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewDeviceStore(db)
 	ctx := t.Context()
@@ -129,14 +129,14 @@ func TestDeviceStoreConsumeRequiresRobloxIdentity(t *testing.T) {
 		t.Fatalf("insert enrollment code: %v", err)
 	}
 	if _, err := store.ConsumeEnrollmentCode(ctx, digest, time.Now().UTC()); err == nil {
-		t.Fatal("consume succeeded for user without Roblox identity")
+		t.Fatal("consume succeeded for user without account identity")
 	}
 }
 
 func TestDeviceStoreConsumeEnrollmentCodeExactlyOnceConcurrently(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewDeviceStore(db)
-	user, err := NewIdentityStore(db).UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: "42"})
+	user, err := NewIdentityStore(db).UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: "42"})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
 	}
@@ -172,25 +172,25 @@ func TestDeviceStoreConsumeEnrollmentCodeExactlyOnceConcurrently(t *testing.T) {
 	}
 }
 
-func TestDeviceStoreRobloxIdentity(t *testing.T) {
+func TestDeviceStoreAccountIdentity(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewDeviceStore(db)
-	user, err := NewIdentityStore(db).UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{
-		Subject: "1516563360", Username: "Builderman", DisplayName: "Builder Man",
+	user, err := NewIdentityStore(db).UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{
+		Subject: "1516563360", DisplayName: "Builder Man",
 	})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
 	}
 
-	identity, err := store.RobloxIdentity(t.Context(), user.ID)
+	identity, err := store.AccountIdentity(t.Context(), user.ID)
 	if err != nil {
-		t.Fatalf("read roblox identity: %v", err)
+		t.Fatalf("read account identity: %v", err)
 	}
 	if identity.IdentityID != user.IdentityID || identity.Subject != "1516563360" || identity.DisplayName != "Builder Man" {
 		t.Fatalf("identity = %+v", identity)
 	}
 
-	if _, err := store.RobloxIdentity(t.Context(), "user-missing"); err == nil {
+	if _, err := store.AccountIdentity(t.Context(), "user-missing"); err == nil {
 		t.Fatal("unknown user identity lookup succeeded")
 	}
 }

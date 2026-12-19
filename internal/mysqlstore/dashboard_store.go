@@ -30,7 +30,7 @@ func NewDashboardStore(db *sql.DB, audits *audit.Service, pepper []byte) *Dashbo
 }
 
 func (s *DashboardStore) AdminUsers(ctx context.Context, after string, limit int) ([]dashboard.UserRow, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT u.id, COALESCE(i.display_name, ''), COALESCE(i.provider_subject, '') FROM users u LEFT JOIN user_identities i ON i.id = (SELECT MIN(ui.id) FROM user_identities ui WHERE ui.user_id = u.id AND ui.provider = 'roblox' AND ui.status = 'active') WHERE u.id > ? ORDER BY u.id LIMIT ?`, after, limit)
+	rows, err := s.DB.QueryContext(ctx, `SELECT u.id, COALESCE(i.display_name, ''), COALESCE(i.provider_subject, '') FROM users u LEFT JOIN user_identities i ON i.id = (SELECT MIN(ui.id) FROM user_identities ui WHERE ui.user_id = u.id AND ui.provider IN ('dashboard','roblox') AND ui.status = 'active') WHERE u.id > ? ORDER BY u.id LIMIT ?`, after, limit)
 	if err != nil {
 		return nil, fmt.Errorf("mysqlstore: list admin users: %w", err)
 	}
@@ -207,7 +207,7 @@ func (s *DashboardStore) License(ctx context.Context, userID string) (*dashboard
 		        l.id AS license_id,
 		        sub.id AS subscription_id, sub.status AS subscription_state
 		 FROM licenses l
-		 LEFT JOIN user_identities ui ON ui.user_id = l.user_id AND ui.provider = 'roblox' AND ui.status = 'active'
+		 LEFT JOIN user_identities ui ON ui.user_id = l.user_id AND ui.provider IN ('dashboard','roblox') AND ui.status = 'active'
 		 LEFT JOIN subscriptions sub ON sub.id = l.subscription_id AND sub.user_id = l.user_id
 		 WHERE l.user_id = ? AND l.status = 'active'
 		 ORDER BY l.created_at DESC LIMIT 1`,

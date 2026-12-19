@@ -1,0 +1,11 @@
+name = "robloxkit-websocket-proof"
+main = "worker.js"
+compatibility_date = "2026-07-09"
+
+[[durable_objects.bindings]]
+name = "SOCKETS"
+class_name = "BridgeSocketProof"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BridgeSocketProof"]

@@ -18,7 +18,7 @@ export default function Privacy() {
         <h2>2. Information we process</h2>
         <p>We process information needed to provide and secure the service:</p>
         <ul>
-          <li><strong>Account information:</strong> your Roblox account identifier and display name received during Roblox sign-in.</li>
+          <li><strong>Account information</strong> includes your Buildly account identifier and display name. We verify your email and password when you sign in.</li>
           <li><strong>Device information:</strong> a service-generated device identifier, device name, hostname, operating system, Bridge version, connection status, and operational timestamps.</li>
           <li><strong>Studio connection information:</strong> Studio session identifiers, the device hosting each session, and session status and timestamps.</li>
           <li><strong>Connector information:</strong> the AI client name, approved scopes, selected device or Studio session, and grant and revocation timestamps.</li>
@@ -37,7 +37,7 @@ export default function Privacy() {
           <li>authenticate you and maintain your dashboard session;</li>
           <li>enroll, identify, route to, diagnose, and revoke your Bridge devices;</li>
           <li>authorize connector access to the device, Studio session, and scopes you select;</li>
-          <li>enforce trial, license, security, and abuse-prevention rules;</li>
+          <li>enforce access, security, and abuse-prevention rules;</li>
           <li>operate, troubleshoot, and protect the gateway; and</li>
           <li>respond to support, privacy, and account-security requests.</li>
         </ul>
@@ -46,14 +46,14 @@ export default function Privacy() {
       <section>
         <h2>4. Cookies and local storage</h2>
         <p>
-          Buildly uses secure, host-only cookies for authentication and cross-site request forgery protection. Authentication cookies are marked Secure and HttpOnly. The service does not place device credentials, connector tokens, or third-party provider tokens in browser local storage.
+          Buildly uses secure, host-only cookies for authentication and cross-site request forgery protection. Authentication cookies are marked Secure and HttpOnly. The service does not place passwords, device credentials, or connector tokens in browser local storage.
         </p>
       </section>
 
       <section>
         <h2>5. When information is shared</h2>
         <p>
-          Information is disclosed only as needed to operate the service, comply with law, protect users and the service, or complete an action you request. This can include account authentication providers, your selected AI client for the connector flow, and infrastructure providers that host or transport Buildly data.
+          Information is disclosed only as needed to operate the service, comply with law, protect users and the service, or complete an action you request. This can include your selected AI client for the connector flow and infrastructure providers that host or transport Buildly data.
         </p>
         <p>
           Your tool requests and responses travel through Buildly to the companion bridge on your selected device. The companion communicates locally with the official Studio MCP. Your use of Studio, ChatGPT, Claude, and other third-party services is also governed by those providers' policies.

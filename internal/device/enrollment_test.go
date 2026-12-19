@@ -17,10 +17,10 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"robloxkit/internal/audit"
+	"robloxkit/internal/dashboardauth"
 	"robloxkit/internal/device"
 	"robloxkit/internal/entitlement"
 	"robloxkit/internal/mysqlstore"
-	"robloxkit/internal/robloxauth"
 )
 
 const testPepper = "device-test-pepper"
@@ -107,10 +107,10 @@ func newEnrollmentStack(t *testing.T) *enrollmentStack {
 	return &enrollmentStack{db: db, clock: clock, enrollment: enrollment, entitlement: entSvc}
 }
 
-func (s *enrollmentStack) user(t *testing.T, subject string) robloxauth.User {
+func (s *enrollmentStack) user(t *testing.T, subject string) dashboardauth.User {
 	t.Helper()
-	user, err := mysqlstore.NewIdentityStore(s.db).UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{
-		Subject: subject, Username: "builder", DisplayName: "Builder " + subject,
+	user, err := mysqlstore.NewIdentityStore(s.db).UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{
+		Subject: subject, DisplayName: "Builder " + subject,
 	})
 	if err != nil {
 		t.Fatalf("upsert identity %q: %v", subject, err)
@@ -139,7 +139,7 @@ func desktopClaim(deviceID string) device.DeviceClaim {
 
 // beginAndApprove drives Begin -> Approve and returns the pairing code. The
 // bridge reuses the same opaque code as the device code for Exchange.
-func (s *enrollmentStack) beginAndApprove(t *testing.T, user robloxauth.User, claim device.DeviceClaim) string {
+func (s *enrollmentStack) beginAndApprove(t *testing.T, user dashboardauth.User, claim device.DeviceClaim) string {
 	t.Helper()
 	userCode, _, err := s.enrollment.Begin(t.Context(), claim)
 	if err != nil {
@@ -311,7 +311,7 @@ func TestExchangeStartsExactlyOneTrialAtomically(t *testing.T) {
 		t.Fatalf("device credential rows after exchange = %d, want 1", got)
 	}
 
-	decision, err := stack.entitlement.Authorize(t.Context(), entitlement.Subject{UserID: user.ID, Provider: "roblox", ProviderSubject: user.RobloxSubject})
+	decision, err := stack.entitlement.Authorize(t.Context(), entitlement.Subject{UserID: user.ID, Provider: dashboardauth.Provider, ProviderSubject: user.Subject})
 	if err != nil {
 		t.Fatalf("authorize after exchange: %v", err)
 	}

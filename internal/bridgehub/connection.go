@@ -58,11 +58,22 @@ type connectionOptions struct {
 	onSlowConsumer    func()
 }
 
+// Transport is the socket operations used by the hub. Implementations must
+// honor context cancellation and unblock reads when closed. Ping must confirm
+// peer liveness before returning nil.
+type Transport interface {
+	Read(context.Context) (websocket.MessageType, []byte, error)
+	Write(context.Context, websocket.MessageType, []byte) error
+	Ping(context.Context) error
+	Close(websocket.StatusCode, string) error
+	CloseNow() error
+}
+
 // Connection wraps one upgraded Bridge WebSocket with a bounded writer queue
 // drained by a single writer goroutine. Nothing else writes to the socket.
 type Connection struct {
 	device Device
-	ws     *websocket.Conn
+	ws     Transport
 
 	send              chan []byte
 	limits            bridgeproto.Limits
@@ -84,7 +95,7 @@ type Connection struct {
 // newConnection builds the wrapper. parent must outlive the HTTP request; it
 // is the connection's own lifetime context and never derives from the
 // hijacked request.
-func newConnection(parent context.Context, ws *websocket.Conn, device Device, opts connectionOptions) *Connection {
+func newConnection(parent context.Context, ws Transport, device Device, opts connectionOptions) *Connection {
 	if parent == nil {
 		parent = context.Background()
 	}

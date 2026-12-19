@@ -17,8 +17,6 @@ import (
 )
 
 const (
-	// robloxProvider is the only supported identity provider.
-	robloxProvider = "roblox"
 	// maxCredentialLength bounds the presented bearer token length.
 	maxCredentialLength = 512
 )
@@ -277,7 +275,7 @@ func (s *SQLStore) HasActiveDeviceBinding(ctx context.Context, userID, deviceID 
 	return true, nil
 }
 
-// UserIdentity returns the user's active Roblox identity for entitlement
+// UserIdentity returns the user's active account identity for entitlement
 // subjects.
 func (s *SQLStore) UserIdentity(ctx context.Context, userID string) (Identity, error) {
 	if err := s.check(ctx); err != nil {
@@ -286,8 +284,8 @@ func (s *SQLStore) UserIdentity(ctx context.Context, userID string) (Identity, e
 	var identity Identity
 	err := s.DB.QueryRowContext(ctx,
 		`SELECT provider, provider_subject FROM user_identities
-		 WHERE user_id = ? AND provider = ? AND status = 'active' LIMIT 1`,
-		userID, robloxProvider).Scan(&identity.Provider, &identity.ProviderSubject)
+		 WHERE user_id = ? AND provider IN ('dashboard','roblox') AND status = 'active' ORDER BY provider, id LIMIT 1`,
+		userID).Scan(&identity.Provider, &identity.ProviderSubject)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Identity{}, ErrIdentityNotFound

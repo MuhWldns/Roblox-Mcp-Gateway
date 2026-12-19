@@ -40,10 +40,9 @@ export default function Admin() {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
               <strong>{user.display_name || "Unnamed account"}</strong>
-              <p className="text-sm text-text-secondary break-all m-0">Roblox ID: {user.subject || "Unavailable"} · {user.id}</p>
+              <p className="text-sm text-text-secondary break-all m-0">{user.subject || "Account name unavailable"} · {user.id}</p>
             </div>
             <div className="flex flex-wrap gap-3 text-sm font-semibold">
-              <Link to={`/admin/extension?user_id=${encodeURIComponent(user.id)}`} className="text-navy hover:text-red">Extend trial</Link>
               <Link to={`/admin/transfer?user_id=${encodeURIComponent(user.id)}`} className="text-navy hover:text-red">Transfer slot</Link>
               <Link to={`/admin/recovery?user_id=${encodeURIComponent(user.id)}`} className="text-red hover:underline">Revoke access</Link>
             </div>
@@ -62,8 +61,6 @@ export default function Admin() {
           <p className="text-sm text-text-secondary mt-1 mb-0">Revoke every session, connector grant and token, and device credential of an account.</p>
         </li>
         <li className="bg-white border border-border rounded-lg p-5">
-          <Link className="text-base font-semibold text-navy hover:text-red transition-colors" to="/admin/extension">Extend a trial</Link>
-          <p className="text-sm text-text-secondary mt-1 mb-0">Move the expiry of an existing trial entitlement later without creating a second trial.</p>
         </li>
       </ul>
     </section>

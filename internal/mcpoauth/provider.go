@@ -49,7 +49,15 @@ var (
 	ErrInvalidConfig = errors.New("mcpoauth: invalid provider configuration")
 	// ErrMissingTokenFlow reports storage access outside a seeded token flow.
 	ErrMissingTokenFlow = errors.New("mcpoauth: missing token flow context")
+	// ErrConsentChanged reports that eligibility changed before atomic issuance.
+	ErrConsentChanged = errors.New("mcpoauth: consent eligibility changed")
 )
+
+// ConsentWriter supplies atomic consent persistence for stores without interactive SQL transactions.
+type ConsentWriter interface {
+	Approve(context.Context, session.Session, Grant, AuthorizationCode, [32]byte) error
+	Remember(context.Context, session.Session, Client, SessionConsent, AuthorizationCode, [32]byte) error
+}
 
 // Entitlements mirrors the frozen entitlement authorization surface: the
 // connector gateway only serves users with an active trial or license.
@@ -57,15 +65,16 @@ type Entitlements interface {
 	Authorize(ctx context.Context, subject entitlement.Subject) (entitlement.Decision, error)
 }
 
-// IdentityReader exposes only browser-safe Roblox identity metadata.
+// IdentityReader exposes only browser-safe account identity metadata.
 type IdentityReader interface {
-	RobloxIdentity(ctx context.Context, userID string) (device.RobloxIdentity, error)
+	AccountIdentity(ctx context.Context, userID string) (device.AccountIdentity, error)
 }
 
 // Config wires the connector authorization server to its stores and policy
 // services. DB must reference the same database as Store: the consent flow
 // persists the grant and its audit event in one transaction on it.
 type Config struct {
+	ConsentWriter ConsentWriter
 	// Resource is the protected /mcp resource every code, grant, and token
 	// binds exactly.
 	Resource *url.URL
@@ -85,7 +94,7 @@ type Config struct {
 	// Sessions validates the browser session on authorize and consent.
 	Sessions *session.Service
 
-	// Identities resolves the signed-in user's browser-visible Roblox name.
+	// Identities resolves the signed-in user's browser-visible account name.
 	Identities IdentityReader
 
 	// Pepper keys every code and token digest.

@@ -1,0 +1,4 @@
+validator.wasm
+wasm_exec.js
+.dev.vars
+.wrangler/

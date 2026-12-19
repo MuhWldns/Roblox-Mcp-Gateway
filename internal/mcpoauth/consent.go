@@ -195,6 +195,16 @@ func (p *Provider) approveConsent(ctx context.Context, webSession session.Sessio
 // (web_sessions, oauth_grants, devices, studio_sessions, entitlement reads,
 // then inserts), so the two paths cannot deadlock against each other.
 func (p *Provider) recordApprovalTx(ctx context.Context, webSession session.Session, approval *consentApproval, code AuthorizationCode, digest [32]byte) error {
+	if p.config.ConsentWriter != nil {
+		grant := Grant{ID: approval.grantID, UserID: webSession.UserID, ClientID: approval.clientID,
+			DeviceID: approval.deviceID, StudioSessionID: approval.studioSessionID,
+			Scopes: approval.scopes, Resource: p.resource, CreatedAt: p.now()}
+		if err := p.config.ConsentWriter.Approve(ctx, webSession, grant, code, digest); errors.Is(err, ErrConsentChanged) {
+			return &consentDenial{hint: "The account or connection is no longer eligible."}
+		} else {
+			return err
+		}
+	}
 	tx, err := p.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("mcpoauth: begin approval transaction: %w", err)
@@ -367,6 +377,13 @@ func (p *Provider) authorizeRemembered(w http.ResponseWriter, r *http.Request, a
 // remembered state this transaction re-reads, so a code can never be issued
 // against a session or target invalidated before the response is written.
 func (p *Provider) issueRememberedCodeTx(ctx context.Context, webSession session.Session, client Client, consent SessionConsent, code AuthorizationCode, digest [32]byte) error {
+	if p.config.ConsentWriter != nil {
+		if err := p.config.ConsentWriter.Remember(ctx, webSession, client, consent, code, digest); errors.Is(err, ErrConsentChanged) {
+			return &consentDenial{hint: "The remembered consent is no longer available."}
+		} else {
+			return err
+		}
+	}
 	tx, err := p.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("mcpoauth: begin remembered-code transaction: %w", err)

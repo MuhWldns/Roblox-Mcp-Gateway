@@ -1,0 +1,11 @@
+{
+  "name": "robloxkit-d1-local-proof",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": false,
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "robloxkit-local-proof",
+    "database_id": "00000000-0000-4000-8000-000000000001"
+  }]
+}

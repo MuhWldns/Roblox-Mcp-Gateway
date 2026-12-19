@@ -3,6 +3,7 @@ package mysqlstore
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -10,32 +11,32 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	"robloxkit/internal/robloxauth"
+	"robloxkit/internal/dashboardauth"
 )
 
 func TestIdentityStoreKeysOnlyBySubjectAndUpdatesMutableDisplayName(t *testing.T) {
 	db := identityTestDatabase(t)
 	store := NewIdentityStore(db)
 
-	first, err := store.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: "1516563360", Username: "Builderman", DisplayName: "Builder Man"})
+	first, err := store.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: "1516563360", DisplayName: "Builder Man"})
 	if err != nil {
 		t.Fatalf("first upsert: %v", err)
 	}
 	if first.DisplayName != "Builder Man" {
-		t.Fatalf("insert stored username instead of display name: %#v", first)
+		t.Fatalf("insert did not preserve display name: %#v", first)
 	}
-	changed, err := store.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: "1516563360", Username: "NewBuilderman", DisplayName: "Builder Renamed"})
+	changed, err := store.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: "1516563360", DisplayName: "Builder Renamed"})
 	if err != nil {
 		t.Fatalf("metadata upsert: %v", err)
 	}
 	if changed.ID != first.ID || changed.IdentityID != first.IdentityID {
 		t.Fatalf("metadata update remapped account: first=%#v changed=%#v", first, changed)
 	}
-	if changed.DisplayName != "Builder Renamed" || changed.RobloxSubject != "1516563360" {
+	if changed.DisplayName != "Builder Renamed" || changed.Subject != "1516563360" {
 		t.Fatalf("updated user = %#v", changed)
 	}
 
-	other, err := store.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: "999", Username: "Builderman", DisplayName: "Builder Renamed"})
+	other, err := store.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: "999", DisplayName: "Builder Renamed"})
 	if err != nil {
 		t.Fatalf("same metadata with another subject: %v", err)
 	}
@@ -63,7 +64,7 @@ func TestIdentityStorePreservesCaseAndAccentDistinctSubjects(t *testing.T) {
 	users := make(map[string]struct{}, len(inputs))
 	identities := make(map[string]struct{}, len(inputs))
 	for _, subject := range inputs {
-		user, err := store.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{Subject: subject, DisplayName: subject})
+		user, err := store.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{Subject: subject, DisplayName: subject})
 		if err != nil {
 			t.Fatalf("upsert subject %q: %v", subject, err)
 		}
@@ -80,7 +81,7 @@ func TestIdentityStoreConcurrentCollisionReturnsOneStableUser(t *testing.T) {
 	store := NewIdentityStore(db)
 	const workers = 12
 	start := make(chan struct{})
-	results := make(chan robloxauth.User, workers)
+	results := make(chan dashboardauth.User, workers)
 	errors := make(chan error, workers)
 	var ready sync.WaitGroup
 	ready.Add(workers)
@@ -88,8 +89,8 @@ func TestIdentityStoreConcurrentCollisionReturnsOneStableUser(t *testing.T) {
 		go func() {
 			ready.Done()
 			<-start
-			user, err := store.UpsertRobloxIdentity(context.Background(), robloxauth.RobloxIdentity{
-				Subject: "1516563360", Username: fmt.Sprintf("Builder-%d", i), DisplayName: fmt.Sprintf("Builder %d", i),
+			user, err := store.UpsertDashboardIdentity(context.Background(), dashboardauth.Identity{
+				Subject: "1516563360", DisplayName: fmt.Sprintf("Builder %d", i),
 			})
 			results <- user
 			errors <- err
@@ -98,7 +99,7 @@ func TestIdentityStoreConcurrentCollisionReturnsOneStableUser(t *testing.T) {
 	ready.Wait()
 	close(start)
 
-	var want robloxauth.User
+	var want dashboardauth.User
 	for range workers {
 		user := <-results
 		if err := <-errors; err != nil {
@@ -125,7 +126,7 @@ func TestIdentityStoreConcurrentCollisionReturnsOneStableUser(t *testing.T) {
 
 func TestIdentityStoreRejectsMissingSubject(t *testing.T) {
 	store := NewIdentityStore(nil)
-	if _, err := store.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{}); err == nil {
+	if _, err := store.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{}); err == nil {
 		t.Fatal("missing subject was accepted")
 	}
 }
@@ -185,4 +186,71 @@ func identityTestDatabase(t *testing.T) *sql.DB {
 		t.Fatalf("apply migrations: %v", err)
 	}
 	return db
+}
+
+func TestDashboardRegistrationIsolation(t *testing.T) {
+	db := identityTestDatabase(t)
+	store := NewIdentityStore(db)
+	pepper := []byte("isolated-test-pepper")
+	auth, err := dashboardauth.New(pepper, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject := dashboardauth.Subject("person@example.test", pepper)
+	legacy, err := identityUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	iid, err := identityUUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(t.Context(), "INSERT INTO users(id) VALUES (?)", legacy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(t.Context(), "INSERT INTO user_identities(id,user_id,provider,provider_subject) VALUES (?,?,'roblox',?)", iid, legacy, subject); err != nil {
+		t.Fatal(err)
+	}
+	const workers = 2
+	type result struct {
+		id  string
+		err error
+	}
+	results := make(chan result, workers)
+	start := make(chan struct{})
+	for i := 0; i < workers; i++ {
+		go func(email string) {
+			<-start
+			id, e := auth.Register(context.Background(), email, "long test password")
+			results <- result{id, e}
+		}([]string{" Person@example.test ", "PERSON@example.test"}[i])
+	}
+	close(start)
+	var uid string
+	duplicates := 0
+	for i := 0; i < workers; i++ {
+		r := <-results
+		if errors.Is(r.err, dashboardauth.ErrExists) {
+			duplicates++
+			continue
+		}
+		if r.err != nil {
+			t.Fatal(r.err)
+		}
+		uid = r.id
+	}
+	if uid == "" || uid == legacy || duplicates != 1 {
+		t.Fatalf("unexpected uid=%s legacy=%s duplicates=%d", uid, legacy, duplicates)
+	}
+	got, err := auth.Authenticate(t.Context(), "person@example.test", "long test password")
+	if err != nil || got != uid {
+		t.Fatalf("login %s: %v", got, err)
+	}
+	if _, err = auth.Authenticate(t.Context(), "person@example.test", "incorrect"); !errors.Is(err, dashboardauth.ErrDenied) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	var count int
+	if err = db.QueryRowContext(t.Context(), "SELECT COUNT(*) FROM users").Scan(&count); err != nil || count != 2 {
+		t.Fatalf("user count %d: %v", count, err)
+	}
 }

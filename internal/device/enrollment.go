@@ -35,9 +35,6 @@ const (
 	DefaultCodeTTL = 10 * time.Minute
 	// DefaultMaxPending bounds unapproved enrollments held in memory.
 	DefaultMaxPending = 10000
-
-	// robloxProvider is the only provider the enrollment flow binds today.
-	robloxProvider = "roblox"
 )
 
 var (
@@ -106,6 +103,7 @@ type EnrollmentRecord struct {
 	ID              string
 	UserID          string
 	IdentityID      string
+	Provider        string
 	ProviderSubject string
 }
 
@@ -119,9 +117,10 @@ type PendingEnrollment struct {
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
-// RobloxIdentity is the browser-visible identity metadata of an internal user.
-type RobloxIdentity struct {
+// AccountIdentity is the browser-visible identity metadata of an internal user.
+type AccountIdentity struct {
 	IdentityID  string
+	Provider    string
 	Subject     string
 	DisplayName string
 }
@@ -362,7 +361,7 @@ func (e *Enrollment) Exchange(ctx context.Context, deviceCode string) (DeviceCre
 	if _, _, err := e.binder.BindFirstDevice(ctx, entitlement.FirstDeviceBinding{
 		UserID:           record.UserID,
 		IdentityID:       record.IdentityID,
-		Provider:         robloxProvider,
+		Provider:         record.Provider,
 		ProviderSubject:  record.ProviderSubject,
 		DeviceID:         claim.DeviceID,
 		Name:             claim.Name,

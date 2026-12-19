@@ -286,9 +286,9 @@ func (p *Provider) renderConsent(w http.ResponseWriter, r *http.Request, ar fosi
 		writeProviderError(w, http.StatusBadRequest, fosite.ErrInvalidClient.WithHint("The requested OAuth 2.0 Client does not exist."))
 		return
 	}
-	identity, err := p.config.Identities.RobloxIdentity(ctx, userID)
+	identity, err := p.config.Identities.AccountIdentity(ctx, userID)
 	if err != nil {
-		writeProviderError(w, http.StatusInternalServerError, fosite.ErrServerError.WithHint("The signed-in Roblox identity could not be loaded."))
+		writeProviderError(w, http.StatusInternalServerError, fosite.ErrServerError.WithHint("The signed-in account identity could not be loaded."))
 		return
 	}
 	capabilities, err := consentCapabilities(ar.GetRequestedScopes(), client.ClientName)

@@ -1,0 +1,10 @@
+{
+  "name": "robloxkit-gateway-smoke",
+  "private": true,
+  "scripts": {
+    "smoke": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "ws": "8.21.0"
+  }
+}

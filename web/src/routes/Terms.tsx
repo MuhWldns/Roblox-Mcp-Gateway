@@ -34,7 +34,7 @@ export default function Terms() {
       <section>
         <h2>4. Accounts, devices, and credentials</h2>
         <p>
-          You are responsible for access to your Roblox account, signed-in browsers, enrolled devices, AI client accounts, and local computer. Keep credentials confidential, use devices you control, and promptly revoke devices or connectors you no longer trust. You may not transfer, expose, share, extract, or circumvent service credentials or access controls.
+          You are responsible for access to your Buildly account, signed-in browsers, enrolled devices, AI client accounts, and local computer. Keep your password and other credentials confidential, use devices you control, and promptly revoke devices or connectors you no longer trust. You may not transfer, expose, share, extract, or circumvent service credentials or access controls.
         </p>
       </section>
 
@@ -59,9 +59,9 @@ export default function Terms() {
       </section>
 
       <section>
-        <h2>7. Trials, licenses, and availability</h2>
+        <h2>7. Access and availability</h2>
         <p>
-          Access to protected features may require an active trial or license and may be limited by account, device, connector scope, usage, or capacity. Trial eligibility and duration, license device slots, and transfer or recovery rules are enforced by the service. Reinstalling the Bridge, revoking a device, or creating another account does not reset consumed eligibility.
+          Personal access is provided for the account and remains subject to device, connector scope, usage, capacity, and security controls. Reinstalling the Bridge or revoking a device does not bypass those controls.
         </p>
         <p>
           Buildly may change, suspend, or discontinue features to maintain security, comply with law or third-party requirements, prevent abuse, or operate the service. We will use reasonable efforts to avoid unnecessary interruption but do not guarantee uninterrupted availability.

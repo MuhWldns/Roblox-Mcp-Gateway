@@ -166,7 +166,7 @@ func (a *adminAPI) readAccountState(ctx context.Context, userID string) (adminAc
 }
 
 // invisible reports whether nothing at all is readable for the user: no
-// devices, no license, no connector grants, and no Roblox identity. The
+// devices, no license, no connector grants, and no account identity. The
 // truly-unknown user and the completely-empty account are deliberately
 // indistinguishable. Identity reads only fail after the state reads have
 // already succeeded, so a database outage surfaces as 500, never 404.
@@ -174,7 +174,7 @@ func (a *adminAPI) invisible(ctx context.Context, userID string, state adminAcco
 	if !state.empty() {
 		return false
 	}
-	_, err := a.identities.RobloxIdentity(ctx, userID)
+	_, err := a.identities.AccountIdentity(ctx, userID)
 	return err != nil
 }
 
@@ -236,10 +236,10 @@ type adminIdentityView struct {
 	DisplayName string `json:"display_name"`
 }
 
-// identityView resolves the account's Roblox identity; nil means the reads
+// identityView resolves the account's account identity; nil means the reads
 // could not see one.
 func (a *adminAPI) identityView(ctx context.Context, userID string) *adminIdentityView {
-	identity, err := a.identities.RobloxIdentity(ctx, userID)
+	identity, err := a.identities.AccountIdentity(ctx, userID)
 	if err != nil {
 		return nil
 	}
@@ -307,8 +307,9 @@ func licenseView(license *dashboard.LicenseRow) any {
 
 // trialDecision resolves the user's committed trial window for validation.
 func (a *adminAPI) trialDecision(ctx context.Context, userID string) (entitlement.Decision, error) {
-	subject := entitlement.Subject{UserID: userID, Provider: "roblox"}
-	if identity, err := a.identities.RobloxIdentity(ctx, userID); err == nil {
+	subject := entitlement.Subject{UserID: userID}
+	if identity, err := a.identities.AccountIdentity(ctx, userID); err == nil {
+		subject.Provider = identity.Provider
 		subject.ProviderSubject = identity.Subject
 	}
 	return a.entitlements.Authorize(ctx, subject)

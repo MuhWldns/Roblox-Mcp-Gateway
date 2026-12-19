@@ -110,6 +110,23 @@ func TestWizardSavesConfigAfterSuccessfulEnrollment(t *testing.T) {
 	}
 }
 
+func TestTrialProfileIsIsolatedFromLegacyProfile(t *testing.T) {
+	t.Setenv("LOCALAPPDATA", t.TempDir())
+	legacy, err := bridgeconfig.Dir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	profileNamespace = "trial-test"
+	t.Cleanup(func() { profileNamespace = "" })
+	got, err := bridgeProfileDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == legacy || !strings.HasSuffix(got, filepath.Join("RobloxBridge", "trial-test")) {
+		t.Fatalf("trial profile path %q is not isolated from %q", got, legacy)
+	}
+}
+
 func TestWizardDetectsLauncherAutomatically(t *testing.T) {
 	localAppData := t.TempDir()
 	launcher := filepath.Join(localAppData, "Roblox", "mcp.bat")

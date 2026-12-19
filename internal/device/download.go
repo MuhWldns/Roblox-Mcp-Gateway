@@ -46,6 +46,28 @@ type DownloadHandler struct {
 	artifact Artifact
 	checksum string
 	size     int64
+	external bool
+}
+
+// ExternalArtifact identifies an immutable artifact served by the hosting platform.
+type ExternalArtifact struct {
+	Version   string
+	Filename  string
+	SHA256    string
+	SizeBytes int64
+}
+
+// NewExternalDownloads authenticates access to an artifact served by the host.
+// A successful download request returns 204 with integrity headers. The host
+// must replace that response with the matching artifact bytes.
+func NewExternalDownloads(sessions SessionValidator, artifact ExternalArtifact) (*DownloadHandler, *DownloadMetadataHandler, error) {
+	digest, err := hex.DecodeString(artifact.SHA256)
+	if sessions == nil || artifact.Version == "" || artifact.Filename == "" || err != nil || len(digest) != sha256.Size || artifact.SizeBytes <= 0 {
+		return nil, nil, errors.New("device: invalid external artifact metadata")
+	}
+	a := Artifact{Version: artifact.Version, Filename: artifact.Filename}
+	return &DownloadHandler{sessions: sessions, artifact: a, checksum: artifact.SHA256, size: artifact.SizeBytes, external: true},
+		&DownloadMetadataHandler{sessions: sessions, artifact: a, checksum: artifact.SHA256, size: artifact.SizeBytes}, nil
 }
 
 // NewDownloadHandler verifies the artifact is readable and caches its
@@ -71,6 +93,13 @@ func (h *DownloadHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if _, err := requireSession(r, h.sessions); err != nil {
 		writeError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	if h.external {
+		w.Header().Set(ChecksumHeader, h.checksum)
+		w.Header().Set(VersionHeader, h.artifact.Version)
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNoContent)
 		return
 	}
 	file, err := os.Open(h.artifact.Path)

@@ -1,5 +1,5 @@
 // Package e2egate is the committed final E2E gate: it composes the real
-// production packages — router, sessions, robloxauth, enrollment, download,
+// production packages — router, sessions, dashboardauth, enrollment, download,
 // dashboard, admin surface, bridge hub, mcpoauth provider, and the MCP
 // gateway — on a real loopback TLS listener against a real migrated MySQL
 // database, and proves the locally feasible production matrix live. It skips
@@ -17,7 +17,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -41,6 +40,7 @@ import (
 	"robloxkit/internal/bridgeapp"
 	"robloxkit/internal/bridgehub"
 	"robloxkit/internal/credential"
+	"robloxkit/internal/dashboardauth"
 	"robloxkit/internal/device"
 	"robloxkit/internal/entitlement"
 	"robloxkit/internal/health"
@@ -49,7 +49,6 @@ import (
 	"robloxkit/internal/mcpoauth"
 	"robloxkit/internal/mcpprocess"
 	"robloxkit/internal/mysqlstore"
-	"robloxkit/internal/robloxauth"
 	"robloxkit/internal/session"
 	"robloxkit/internal/statusui"
 	"robloxkit/pkg/bridgeproto"
@@ -170,186 +169,6 @@ func selfSignedCert() (tls.Certificate, error) {
 func sha256Sum(data []byte) []byte {
 	sum := sha256.Sum256(data)
 	return sum[:]
-}
-
-// ---- fixture Roblox provider (login backend) ----
-
-// fixtureProvider serves the OAuth surfaces the real Roblox login flow
-// consumes: /oauth/v1/authorize, /oauth/v1/token, /oauth/v1/userinfo, plus
-// the ES256 JWKS the gateway validates ID tokens against.
-type fixtureProvider struct {
-	t        *testing.T
-	server   *http.Server
-	listener net.Listener
-	base     string
-	issuer   string
-	key      *ecdsa.PrivateKey
-	kid      string
-	clientID string
-	secret   string
-
-	mu     sync.Mutex
-	codes  map[string]fixtureCode
-	tokens map[string]string
-}
-
-type fixtureCode struct {
-	subject   string
-	challenge string
-	nonce     string
-}
-
-func newFixtureProvider(t *testing.T) *fixtureProvider {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatalf("provider key: %v", err)
-	}
-	p := &fixtureProvider{
-		t:        t,
-		key:      key,
-		kid:      "e2egate-key",
-		clientID: "e2e-roblox-client",
-		secret:   "e2e-roblox-secret",
-		codes:    map[string]fixtureCode{},
-		tokens:   map[string]string{},
-	}
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /oauth/v1/authorize", p.authorize)
-	mux.HandleFunc("POST /oauth/v1/token", p.token)
-	mux.HandleFunc("GET /oauth/v1/userinfo", p.userInfo)
-	mux.HandleFunc("GET /.well-known/jwks.json", p.jwks)
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("provider listen: %v", err)
-	}
-	p.listener = listener
-	p.base = "http://" + listener.Addr().String()
-	p.issuer = p.base
-	p.server = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	go func() { _ = p.server.Serve(listener) }()
-	t.Cleanup(func() { _ = p.server.Close() })
-	return p
-}
-
-func (p *fixtureProvider) authorize(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	if query.Get("client_id") != p.clientID || query.Get("response_type") != "code" {
-		http.Error(w, "bad authorize request", http.StatusBadRequest)
-		return
-	}
-	code := "prov_" + gateUUID(p.t)
-	p.mu.Lock()
-	p.codes[code] = fixtureCode{
-		subject:   query.Get("sub"),
-		challenge: query.Get("code_challenge"),
-		nonce:     query.Get("nonce"),
-	}
-	p.mu.Unlock()
-	redirect, err := url.Parse(query.Get("redirect_uri"))
-	if err != nil || !redirect.IsAbs() {
-		http.Error(w, "bad redirect", http.StatusBadRequest)
-		return
-	}
-	target := *redirect
-	q := target.Query()
-	q.Set("code", code)
-	q.Set("state", query.Get("state"))
-	target.RawQuery = q.Encode()
-	http.Redirect(w, r, target.String(), http.StatusSeeOther)
-}
-
-func (p *fixtureProvider) token(w http.ResponseWriter, r *http.Request) {
-	if user, pass, ok := r.BasicAuth(); !ok || user != p.clientID || pass != p.secret {
-		http.Error(w, "bad client auth", http.StatusUnauthorized)
-		return
-	}
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, "bad form", http.StatusBadRequest)
-		return
-	}
-	code := r.Form.Get("code")
-	verifier := r.Form.Get("code_verifier")
-	p.mu.Lock()
-	issued, ok := p.codes[code]
-	delete(p.codes, code)
-	p.mu.Unlock()
-	if !ok {
-		http.Error(w, "unknown code", http.StatusBadRequest)
-		return
-	}
-	if base64.RawURLEncoding.EncodeToString(sha256Sum([]byte(verifier))) != issued.challenge {
-		http.Error(w, "pkce mismatch", http.StatusBadRequest)
-		return
-	}
-	access := "provat_" + gateUUID(p.t)
-	p.mu.Lock()
-	p.tokens[access] = issued.subject
-	p.mu.Unlock()
-	idToken, err := p.signIDToken(issued)
-	if err != nil {
-		http.Error(w, "sign failure", http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"access_token": access,
-		"token_type":   "Bearer",
-		"expires_in":   3600,
-		"id_token":     idToken,
-	})
-}
-
-func (p *fixtureProvider) signIDToken(issued fixtureCode) (string, error) {
-	now := time.Now().UTC()
-	headerJSON := []byte(`{"alg":"ES256","typ":"JWT","kid":"` + p.kid + `"}`)
-	claims := map[string]any{
-		"iss": p.issuer, "sub": issued.subject, "aud": p.clientID,
-		"nonce": issued.nonce, "iat": now.Unix(), "exp": now.Add(time.Hour).Unix(),
-	}
-	claimsJSON, err := json.Marshal(claims)
-	if err != nil {
-		return "", err
-	}
-	signing := base64.RawURLEncoding.EncodeToString(headerJSON) + "." + base64.RawURLEncoding.EncodeToString(claimsJSON)
-	digest := sha256.Sum256([]byte(signing))
-	rBytes, sBytes, err := ecdsa.Sign(rand.Reader, p.key, digest[:])
-	if err != nil {
-		return "", err
-	}
-	sig := make([]byte, 64) // JOSE ES256: raw R||S, not ASN.1
-	rBytes.FillBytes(sig[:32])
-	sBytes.FillBytes(sig[32:])
-	return signing + "." + base64.RawURLEncoding.EncodeToString(sig), nil
-}
-
-func (p *fixtureProvider) userInfo(w http.ResponseWriter, r *http.Request) {
-	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	p.mu.Lock()
-	subject, ok := p.tokens[token]
-	p.mu.Unlock()
-	if !ok || subject == "" {
-		http.Error(w, "unknown token", http.StatusUnauthorized)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{
-		"sub": subject, "preferred_username": subject + "-name",
-		"name": "E2E " + subject, "nickname": subject,
-	})
-}
-
-func (p *fixtureProvider) jwks(w http.ResponseWriter, _ *http.Request) {
-	pub := p.key.PublicKey
-	x := base64.RawURLEncoding.EncodeToString(pub.X.FillBytes(make([]byte, 32)))
-	y := base64.RawURLEncoding.EncodeToString(pub.Y.FillBytes(make([]byte, 32)))
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"keys": []map[string]string{{
-			"kty": "EC", "crv": "P-256", "x": x, "y": y,
-			"kid": p.kid, "alg": "ES256", "use": "sig",
-		}},
-	})
 }
 
 // ---- fake MCP child ----
@@ -539,15 +358,15 @@ type inboundRecord struct {
 type liveStack struct {
 	t *testing.T
 
-	db       *sql.DB
-	adminDB  *sql.DB
-	dbName   string
-	dbDSN    string
-	provider *fixtureProvider
+	db      *sql.DB
+	adminDB *sql.DB
+	dbName  string
+	dbDSN   string
 
-	devicePepper []byte
-	oauthPepper  []byte
-	adminUserID  string
+	devicePepper    []byte
+	oauthPepper     []byte
+	adminUserID     string
+	lastLoginUserID string
 
 	sessions    *session.Service
 	entitlement *entitlement.Service
@@ -579,7 +398,6 @@ func newLiveStack(t *testing.T) *liveStack {
 		devicePepper: []byte("e2egate-device-pepper"),
 		oauthPepper:  []byte("e2egate-oauth-pepper-32-bytes!"),
 		adminUserID:  gateUUID(t),
-		provider:     newFixtureProvider(t),
 	}
 	st.artifact = t.TempDir() + "/RobloxBridge-e2egate.exe"
 	if err := os.WriteFile(st.artifact, []byte("e2egate bridge artifact bytes"), 0o644); err != nil {
@@ -627,12 +445,6 @@ func (st *liveStack) compose() {
 	st.entitlement = entitlement.NewService(mysqlstore.NewEntitlementStore(st.db, gateClock{}, st.auditSvc), gateClock{})
 	deviceStore := mysqlstore.NewDeviceStore(st.db)
 
-	// The admin identity is pre-seeded so the admin login maps onto the
-	// configured AdminUsers entry by subject (idempotent for recompose).
-	st.exec("INSERT IGNORE INTO users (id) VALUES (?)", st.adminUserID)
-	st.exec("INSERT IGNORE INTO user_identities (id, user_id, provider, provider_subject, display_name, status) VALUES (?, ?, 'roblox', 'subject-admin', 'E2E Admin', 'active')",
-		gateUUID(t), st.adminUserID)
-
 	enrollment, err := device.NewEnrollment(deviceStore, st.entitlement, st.devicePepper, time.Now)
 	if err != nil {
 		t.Fatalf("enrollment: %v", err)
@@ -640,20 +452,26 @@ func (st *liveStack) compose() {
 	enrollment.VerificationBaseURL = st.base
 	st.enrollment = enrollment
 
-	flow, err := robloxauth.NewFlow(robloxauth.Config{
-		ClientID:        st.provider.clientID,
-		ClientSecret:    st.provider.secret,
-		RedirectURI:     st.base + "/api/v1/auth/roblox/callback",
-		ProviderBaseURL: st.provider.base,
-		Issuer:          st.provider.issuer,
-		JWKSURI:         st.provider.base + "/.well-known/jwks.json",
-	})
+	login, err := dashboardauth.New(st.sessions.Pepper, identities)
 	if err != nil {
-		t.Fatalf("roblox flow: %v", err)
+		t.Fatal(err)
 	}
-	robloxHandler := &robloxauth.Handler{
-		Flow: flow, Identities: identities, Sessions: st.sessions,
-		SuccessRedirect: "/download", SessionMaxAge: time.Hour,
+	for _, account := range []string{
+		"subject-admin", "subject-row1", "subject-row3", "subject-row4", "subject-row5",
+		"subject-row6a", "subject-row6b", "subject-row7", "subject-row8", "subject-row10",
+		"subject-row11", "subject-row12", "subject-row12b", "subject-row13", "chatgpt-user-subject",
+	} {
+		email := account + "@example.test"
+		uid, err := login.Authenticate(context.Background(), email, fixturePassword)
+		if err != nil {
+			uid, err = login.Register(context.Background(), email, fixturePassword)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if account == "subject-admin" {
+			st.adminUserID = uid
+		}
 	}
 
 	artifact := device.Artifact{Version: "e2e-1.0.0", Filename: "RobloxBridge.exe", Path: st.artifact}
@@ -762,7 +580,7 @@ func (st *liveStack) compose() {
 	router, err := httpserver.NewRouter(httpserver.Config{
 		Limits:           endpointLimits,
 		Sessions:         st.sessions,
-		RobloxAuth:       robloxHandler,
+		Login:            login,
 		IdentityReader:   deviceStore,
 		Entitlements:     st.entitlement,
 		Download:         download,
@@ -970,43 +788,38 @@ func (c *liveClient) postJSON(path string, payload any) (int, map[string]any) {
 	return resp.StatusCode, out
 }
 
-// login drives the full real Roblox OAuth login flow through the fixture
-// provider and the committed robloxauth handler, returning a session-bound
-// client with a CSRF token.
+// The multi-user matrix runs one personal login per test account.
+const fixturePassword = "e2egate-test-only-password"
+
+func (st *liveStack) accountSubject(account string) string {
+	return dashboardauth.Subject(account+"@example.test", st.sessions.Pepper)
+}
+
+// login exchanges fixture credentials for a normal web session and CSRF pair.
 func (st *liveStack) login(subject string) *liveClient {
+	st.lastLoginUserID = st.queryString("SELECT user_id FROM user_identities WHERE provider = 'dashboard' AND provider_subject = ? LIMIT 1", st.accountSubject(subject))
 	c := st.newClient()
-	resp := c.do(http.MethodGet, st.base+"/api/v1/auth/roblox/login", nil, nil)
-	if resp.StatusCode != http.StatusSeeOther {
-		c.t.Fatalf("login begin status = %d", resp.StatusCode)
+	status, loginCSRF := c.getJSON(st.base + "/api/v1/auth/login/csrf")
+	token, _ := loginCSRF["csrf_token"].(string)
+	if status != http.StatusOK || token == "" {
+		c.t.Fatalf("login csrf status = %d", status)
 	}
-	authorizeURL, err := resp.Location()
+	body, err := json.Marshal(map[string]string{"email": subject + "@example.test", "password": fixturePassword})
 	if err != nil {
-		c.t.Fatalf("login begin location: %v", err)
+		c.t.Fatal(err)
 	}
-	parsed, err := url.Parse(authorizeURL.String())
-	if err != nil {
-		c.t.Fatalf("parse authorize url: %v", err)
-	}
-	q := parsed.Query()
-	q.Set("sub", subject) // the fixture account that logs in
-	parsed.RawQuery = q.Encode()
-	resp = c.do(http.MethodGet, parsed.String(), nil, nil)
-	if resp.StatusCode != http.StatusSeeOther {
-		c.t.Fatalf("provider authorize status = %d", resp.StatusCode)
-	}
-	callbackURL, err := resp.Location()
-	if err != nil {
-		c.t.Fatalf("provider redirect: %v", err)
-	}
-	resp = c.do(http.MethodGet, callbackURL.String(), nil, nil)
-	if resp.StatusCode != http.StatusSeeOther {
-		c.t.Fatalf("callback status = %d (body %s)", resp.StatusCode, c.body(resp))
+	resp := c.do(http.MethodPost, st.base+"/api/v1/auth/login", strings.NewReader(string(body)), map[string]string{
+		"Content-Type": "application/json", "Origin": st.base, "X-CSRF-Token": token,
+	})
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		c.t.Fatalf("login status = %d", resp.StatusCode)
 	}
 	status, csrf := c.getJSON(st.base + "/api/v1/csrf")
 	if status != http.StatusOK {
 		c.t.Fatalf("csrf issue status = %d", status)
 	}
-	token, _ := csrf["csrf_token"].(string)
+	token, _ = csrf["csrf_token"].(string)
 	if token == "" {
 		c.t.Fatal("csrf issuance returned no token")
 	}
@@ -1326,12 +1139,12 @@ func (st *liveStack) trialFingerprint(userID string) []map[string]any {
 
 func (st *liveStack) userIDBySubject(subject string) string {
 	st.t.Helper()
-	return st.queryString("SELECT user_id FROM user_identities WHERE provider = 'roblox' AND provider_subject = ? LIMIT 1", subject)
+	return st.queryString("SELECT user_id FROM user_identities WHERE provider = 'dashboard' AND provider_subject = ? LIMIT 1", st.accountSubject(subject))
 }
 
 func (st *liveStack) latestUserID() string {
 	st.t.Helper()
-	return st.queryString("SELECT id FROM users ORDER BY created_at DESC, id DESC LIMIT 1")
+	return st.lastLoginUserID
 }
 
 func (st *liveStack) licenseID(userID string) string {
@@ -1354,7 +1167,7 @@ func (st *liveStack) studioSessionID(deviceID, studioID string) string {
 // the license-only entitlement source.
 func (st *liveStack) seedLicenseAndBinding(userID, deviceID string) {
 	st.t.Helper()
-	identityID := st.queryString("SELECT id FROM user_identities WHERE user_id = ? AND provider = 'roblox' LIMIT 1", userID)
+	identityID := st.queryString("SELECT id FROM user_identities WHERE user_id = ? AND provider = 'dashboard' LIMIT 1", userID)
 	licenseID := gateUUID(st.t)
 	st.exec("INSERT INTO licenses (id, user_id, roblox_identity_id, status, device_slots) VALUES (?, ?, ?, 'active', 3)",
 		licenseID, userID, identityID)
@@ -1367,16 +1180,17 @@ func (st *liveStack) seedLicenseAndBinding(userID, deviceID string) {
 // license-only entitlement source (trial rows are append-only, so the
 // expired window is seeded, never updated).
 func (st *liveStack) seedLicensedOnlyUser(subject string) (userID, deviceID, credential string) {
+	subject = st.accountSubject(subject)
 	st.t.Helper()
 	userID = gateUUID(st.t)
 	identityID := gateUUID(st.t)
 	deviceID = gateUUID(st.t)
 	st.exec("INSERT INTO users (id) VALUES (?)", userID)
-	st.exec("INSERT INTO user_identities (id, user_id, provider, provider_subject, display_name, status) VALUES (?, ?, 'roblox', ?, 'Licensed Fixture', 'active')",
+	st.exec("INSERT INTO user_identities (id, user_id, provider, provider_subject, display_name, status) VALUES (?, ?, 'dashboard', ?, 'Licensed Fixture', 'active')",
 		identityID, userID, subject)
 	st.exec("INSERT INTO trial_entitlements (id, user_id, started_at, ends_at) VALUES (?, ?, ?, ?)",
 		gateUUID(st.t), userID, time.Now().UTC().Add(-15*24*time.Hour), time.Now().UTC().Add(-24*time.Hour))
-	st.exec("INSERT INTO trial_entitlement_identities (id, trial_entitlement_id, user_id, provider, provider_subject) VALUES (?, ?, ?, 'roblox', ?)",
+	st.exec("INSERT INTO trial_entitlement_identities (id, trial_entitlement_id, user_id, provider, provider_subject) VALUES (?, ?, ?, 'dashboard', ?)",
 		gateUUID(st.t), st.queryString("SELECT id FROM trial_entitlements WHERE user_id = ? LIMIT 1", userID), userID, subject)
 	credential = st.seedDeviceCredential(userID, deviceID)
 	st.seedLicenseAndBinding(userID, deviceID)

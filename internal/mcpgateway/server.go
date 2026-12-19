@@ -263,24 +263,39 @@ func (g *Gateway) Handler() http.Handler {
 	})
 	authenticated := bearerAuth(g.admission(g.sdk))
 	core := g.withCorrelationHeader(g.originGate(g.bearerPresence(authenticated)))
+	return g.withProtocolVersion(core)
+}
+
+func (g *Gateway) withProtocolVersion(core http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		bodyBytes, _ := io.ReadAll(r.Body)
+		if r.Method != http.MethodPost || r.Header.Get("Mcp-Protocol-Version") != "2026-07-28" {
+			core.ServeHTTP(w, r)
+			return
+		}
+		bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, g.cfg.MaxRequestBytes+1))
+		if err != nil {
+			writeDenied(w, http.StatusBadRequest, "invalid request body")
+			return
+		}
+		if int64(len(bodyBytes)) > g.cfg.MaxRequestBytes {
+			writeDenied(w, http.StatusRequestEntityTooLarge, "request body too large")
+			return
+		}
 		// OpenAI ChatGPT sends Mcp-Protocol-Version: 2026-07-28 but omits
 		// io.modelcontextprotocol/protocolVersion in params._meta on tools/call.
 		// Go SDK requires it in _meta if header is 2026-07-28; inject it so
 		// Go SDK does not reject the request with -32602 invalid params.
 		if len(bodyBytes) > 0 {
 			var rawMap map[string]any
-			if err := json.Unmarshal(bodyBytes, &rawMap); err == nil {
+			dec := json.NewDecoder(bytes.NewReader(bodyBytes))
+			dec.UseNumber()
+			if err := dec.Decode(&rawMap); err == nil && dec.Decode(new(any)) == io.EOF {
 				if params, ok := rawMap["params"].(map[string]any); ok {
 					meta, _ := params["_meta"].(map[string]any)
 					if meta == nil {
 						meta = make(map[string]any)
 					}
 					protoVer := r.Header.Get("Mcp-Protocol-Version")
-					if protoVer == "" {
-						protoVer = "2026-07-28"
-					}
 					if _, has := meta["io.modelcontextprotocol/protocolVersion"]; !has {
 						meta["io.modelcontextprotocol/protocolVersion"] = protoVer
 						params["_meta"] = meta
@@ -293,6 +308,7 @@ func (g *Gateway) Handler() http.Handler {
 			}
 		}
 		r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+		r.ContentLength = int64(len(bodyBytes))
 		core.ServeHTTP(w, r)
 	})
 }
@@ -337,7 +353,10 @@ func (g *Gateway) newSessionServer(r *http.Request) *mcp.Server {
 	// Register only tools captured from the official StudioMCP catalog.
 	for _, def := range officialToolsList {
 		name := def.Name
-		scope, _ := officialToolScopes[name]
+		scope, known := officialToolScopes[name]
+		if !known || !scopeAllowed(tokenInfo.Scopes, scope) {
+			continue
+		}
 
 		toolObj := def
 		server.AddTool(toolObj, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -345,7 +364,7 @@ func (g *Gateway) newSessionServer(r *http.Request) *mcp.Server {
 			if err != nil {
 				return nil, sessionDeniedError()
 			}
-			if !scopeAllowed(principal.Grant.Scopes, scope) && !scopeAllowed(principal.Grant.Scopes, mcpoauth.ScopeConnect) {
+			if !scopeAllowed(principal.Grant.Scopes, scope) {
 				return nil, &jsonrpc.Error{Code: codeScopeDenied, Message: "insufficient scope"}
 			}
 

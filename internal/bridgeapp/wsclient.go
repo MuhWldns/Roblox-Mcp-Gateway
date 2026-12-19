@@ -2,6 +2,7 @@ package bridgeapp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -124,7 +125,8 @@ func dialBridge(ctx context.Context, cfg dialConfig) (*bridgeSession, error) {
 // finished is closed exactly once when the session ends, and terminalCause
 // distinguishes peer-side failures (set) from self-initiated closes (nil).
 type bridgeSession struct {
-	conn *websocket.Conn
+	conn     *websocket.Conn
+	deviceID string
 
 	// ctx bounds writes and the session lifetime; readCtx bounds reads. Both
 	// derive from Background and are released by the close path, mirroring the
@@ -152,6 +154,7 @@ func newBridgeSession(conn *websocket.Conn, cfg dialConfig) *bridgeSession {
 	readCtx, readCancel := context.WithCancel(context.Background())
 	return &bridgeSession{
 		conn:         conn,
+		deviceID:     cfg.DeviceID,
 		ctx:          ctx,
 		cancel:       cancel,
 		readCtx:      readCtx,
@@ -259,8 +262,8 @@ func (s *bridgeSession) teardown(code websocket.StatusCode, reason string, cause
 	}()
 }
 
-// readLoop decodes inbound envelopes. It also answers the hub's protocol
-// pings, which is the client's only required liveness behavior.
+// readLoop also answers Worker heartbeat challenges while the child starts.
+// Native WebSocket control pings are answered by the WebSocket library.
 func (s *bridgeSession) readLoop() {
 	for {
 		_, data, err := s.conn.Read(s.readCtx)
@@ -272,6 +275,18 @@ func (s *bridgeSession) readLoop() {
 		if decodeErr != nil {
 			s.fail(fmt.Errorf("bridgeapp: invalid inbound envelope: %w", decodeErr), websocket.StatusProtocolError, closeReasonInvalidEnvelope)
 			return
+		}
+		if env.Type == bridgeproto.TypeHeartbeat {
+			var challenge struct {
+				Ping string `json:"ping"`
+			}
+			if env.DeviceID == s.deviceID && json.Unmarshal(env.Payload, &challenge) == nil && challenge.Ping != "" && len(challenge.Ping) <= 64 {
+				payload, _ := json.Marshal(challenge)
+				if err := s.enqueue(bridgeproto.Envelope{Version: bridgeproto.Version, Type: bridgeproto.TypeHeartbeat, DeviceID: s.deviceID, Payload: payload}); err != nil {
+					return
+				}
+			}
+			continue
 		}
 		select {
 		case s.inbound <- env:

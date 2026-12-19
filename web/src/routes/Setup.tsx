@@ -103,7 +103,7 @@ export default function Setup() {
             <div className="min-w-0"><h3 className="text-lg font-semibold text-navy mb-1">{step.title}<span className="block sm:inline sm:ml-3 text-sm font-normal text-text-secondary">{step.complete ? "Connected" : "Action needed"}</span></h3><p className="text-text-secondary mb-3 max-w-prose">{step.text}</p><Link to={step.href} className="inline-flex items-center min-h-11 text-red font-semibold underline underline-offset-4">{step.action}</Link></div>
           </li>)}
         </ol>
-        <div className="flex flex-wrap gap-5 mt-6 text-sm"><Link to="/license" className="underline min-h-11 inline-flex items-center">Check license and trial</Link><Link to="/diagnostics" className="underline min-h-11 inline-flex items-center">Troubleshoot a connection</Link>{status.ready && <Link to="/dashboard" className="bg-red text-white rounded-md px-5 min-h-11 inline-flex items-center font-semibold no-underline">Continue to dashboard</Link>}</div>
+        <div className="flex flex-wrap gap-5 mt-6 text-sm"><Link to="/license" className="underline min-h-11 inline-flex items-center">Account access</Link><Link to="/diagnostics" className="underline min-h-11 inline-flex items-center">Troubleshoot a connection</Link>{status.ready && <Link to="/dashboard" className="bg-red text-white rounded-md px-5 min-h-11 inline-flex items-center font-semibold no-underline">Continue to dashboard</Link>}</div>
         <p className="text-xs text-text-secondary mt-4">Status refreshes every 10 seconds. An authorized connection does not guarantee an active license or a successful tool request.</p>
       </>}
     </section>

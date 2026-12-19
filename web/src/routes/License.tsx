@@ -10,7 +10,7 @@ import {
 } from "../api/client";
 
 // License shows the trial window and paid-license slot state. It is strictly
-// read-only: slot moves, Roblox identity rebinds, and license transfers are
+// read-only: slot moves, account identity rebinds, and license transfers are
 // admin-only operations with no self-service control here.
 export default function License() {
   const [snapshot, setSnapshot] = useState<LicenseSnapshot | null>(null);

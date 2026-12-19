@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router";
-import { getMe, UnauthorizedError } from "../api/client";
+import { ApiError, getMe, login, register, UnauthorizedError } from "../api/client";
 import { getSetupDestination } from "../api/setup";
 
 const maxReturnToLength = 4096;
+const workerPreview = import.meta.env.VITE_WORKER_PREVIEW === "true";
 
-function oauthAuthorizeContinuation(search: string): string {
+function loginDestination(search: string): string {
   const candidate = new URLSearchParams(search).get("next") ?? "";
   if (
     candidate.length === 0 ||
@@ -22,7 +23,8 @@ function oauthAuthorizeContinuation(search: string): string {
       target.origin !== window.location.origin ||
       target.username !== "" ||
       target.password !== "" ||
-      !["/oauth/authorize", "/setup", "/dashboard", "/enroll", "/download", "/devices", "/studios", "/connectors", "/license", "/diagnostics", "/admin", "/admin/transfer", "/admin/recovery", "/admin/extension"].includes(target.pathname)
+      target.pathname !== candidate.split("?")[0] ||
+      !["/oauth/authorize", "/setup", "/dashboard", "/enroll", "/download", "/devices", "/studios", "/connectors", "/license", "/diagnostics", "/admin", "/admin/metrics", "/admin/transfer", "/admin/recovery", "/admin/extension"].includes(target.pathname)
     ) {
       return "";
     }
@@ -34,44 +36,89 @@ function oauthAuthorizeContinuation(search: string): string {
 
 export default function Login() {
   const location = useLocation();
-  const returnTo = oauthAuthorizeContinuation(location.search);
+  const returnTo = loginDestination(location.search);
+  const consent = returnTo.startsWith("/oauth/authorize");
+  const [registering, setRegistering] = useState(false);
   const resumeLink = useRef<HTMLAnchorElement>(null);
-  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<"checking" | "ready" | "submitting" | "authenticated" | "failed">("checking");
   const [destination, setDestination] = useState("");
-  const [error, setError] = useState(false);
+  const [signInError, setSignInError] = useState("");
 
   useEffect(() => {
+    if (workerPreview) {
+      setStatus("ready");
+      return;
+    }
     let cancelled = false;
     getMe()
-      .then(async () => {
-        const target = returnTo || await getSetupDestination();
-        if (!cancelled) { setDestination(target); setAuthenticated(true); }
+      .then(() => {
+        if (!cancelled) setStatus("authenticated");
       })
       .catch((err) => {
-        if (!cancelled) {
-          if (err instanceof UnauthorizedError) setAuthenticated(false);
-          else setError(true);
-        }
+        if (!cancelled) setStatus(err instanceof UnauthorizedError ? "ready" : "failed");
       });
     return () => {
       cancelled = true;
     };
-  }, [returnTo]);
+  }, []);
 
   useEffect(() => {
-    if (authenticated === true && returnTo.startsWith("/oauth/authorize")) {
+    if (status !== "authenticated") return;
+    if (consent) {
       resumeLink.current?.click();
+      return;
     }
-  }, [authenticated, returnTo]);
+    if (returnTo) return;
+    let cancelled = false;
+    getSetupDestination()
+      .then((target) => {
+        if (!cancelled) setDestination(target);
+      })
+      .catch(() => {
+        if (!cancelled) setStatus("failed");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, consent, returnTo]);
 
-  if (authenticated === true) {
-    if (!returnTo.startsWith("/oauth/authorize")) {
-      return <Navigate to={destination} replace />;
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (workerPreview || status !== "ready") return;
+    const fields = event.currentTarget.elements;
+    const email = fields.namedItem("email") as HTMLInputElement;
+    const password = fields.namedItem("password") as HTMLInputElement;
+    setSignInError("");
+    setStatus("submitting");
+    try {
+      await (registering ? register : login)(email.value.trim(), password.value);
+      setStatus("authenticated");
+    } catch (err) {
+      password.value = "";
+      password.focus();
+      setStatus("ready");
+      if (err instanceof ApiError && err.status === 409) {
+        setSignInError("An account with this email already exists.");
+      } else if (err instanceof ApiError && err.status === 400) {
+        setSignInError("Enter a valid email and a password of at least 12 characters.");
+      } else if (err instanceof UnauthorizedError) {
+        setSignInError("Incorrect email or password. Please try again.");
+      } else if (err instanceof ApiError && err.status === 429) {
+        setSignInError("Too many sign-in attempts. Please wait and try again.");
+      } else {
+        setSignInError("Could not sign in. Please try again.");
+      }
     }
+  }
+
+  if (status === "authenticated" && consent) {
     return <a ref={resumeLink} href={returnTo} hidden aria-hidden="true" />;
   }
-  if (error) return <main className="min-h-screen p-8"><p role="alert">Could not check your account. Try again.</p><button type="button" onClick={() => window.location.reload()}>Retry</button></main>;
-  if (authenticated === null) {
+  if (status === "authenticated" && (returnTo || destination)) {
+    return <Navigate to={returnTo || destination} replace />;
+  }
+  if (status === "failed") return <main className="min-h-screen p-8"><p role="alert">Could not check your account. Try again.</p><button type="button" onClick={() => window.location.reload()}>Retry</button></main>;
+  if (status === "checking" || status === "authenticated") {
     return (
       <main className="flex items-center justify-center min-h-screen bg-navy p-4">
         <p role="status" className="text-white/70 text-sm">Checking your account…</p>
@@ -85,42 +132,56 @@ export default function Login() {
         <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red to-red-hover flex items-center justify-center font-extrabold text-white text-xl shadow-md mx-auto mb-4">
           B
         </div>
-        <h1 className="text-2xl font-bold text-navy tracking-tight mb-1">Sign in to continue.</h1>
+        <h1 className="text-2xl font-bold text-navy tracking-tight mb-1">{registering ? "Create a Buildly account" : "Sign in to Buildly"}</h1>
         <span className="inline-block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-4 bg-surface-alt px-2 py-0.5 rounded border border-border">
           BY RBX ROYALE
         </span>
         <p className="text-sm text-text-secondary mb-6 leading-relaxed">
-          {returnTo.startsWith("/oauth/authorize")
-            ? "Sign in with Roblox to review the requested access and continue connecting your AI assistant."
-            : "Use your Roblox account to manage your computers and AI connections."}
+          {consent
+            ? "Sign in to review the access your AI assistant requested."
+            : "Use your email and password to access your account."}
         </p>
-        <ol className="list-none p-0 m-0 mb-6 text-left space-y-2">
-          {[
-            "Sign in with Roblox",
-            "Connect your computer and open Studio",
-            "Connect ChatGPT or Claude",
-          ].map((step, index) => (
-            <li key={step} className="flex items-start gap-3 text-sm text-text-secondary">
-              <span
-                aria-hidden="true"
-                className="shrink-0 w-6 h-6 rounded-full bg-navy text-white text-xs font-bold flex items-center justify-center"
-              >
-                {index + 1}
-              </span>
-              {step}
-            </li>
-          ))}
-        </ol>
-        <a
-          href={
-            returnTo === ""
-              ? "/api/v1/auth/roblox/login"
-              : `/api/v1/auth/roblox/login?${new URLSearchParams({ next: returnTo })}`
-          }
-          className="w-full px-6 py-3 text-base font-semibold bg-red text-white rounded-md hover:bg-red-hover transition-colors min-h-[44px] inline-flex items-center justify-center no-underline"
-        >
-          Continue with Roblox
-        </a>
+        <form method="post" onSubmit={signIn} className="text-left">
+          <label htmlFor="email" className="block text-sm font-semibold text-navy mb-1">
+            Email
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            disabled={workerPreview}
+            readOnly={status === "submitting"}
+            className="w-full min-h-[44px] px-3 py-2 rounded-md border border-border text-navy focus:outline-2 focus:outline-offset-2 focus:outline-navy"
+          />
+          <label htmlFor="password" className="block text-sm font-semibold text-navy mt-4 mb-1">
+            Password
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete={registering ? "new-password" : "current-password"}
+            minLength={registering ? 12 : undefined}
+            required
+            disabled={workerPreview}
+            readOnly={status === "submitting"}
+            aria-describedby={signInError ? "sign-in-error" : undefined}
+            className="w-full min-h-[44px] px-3 py-2 rounded-md border border-border text-navy focus:outline-2 focus:outline-offset-2 focus:outline-navy"
+          />
+          {signInError && (
+            <p id="sign-in-error" role="alert" className="mt-2 text-sm text-red-hover">{signInError}</p>
+          )}
+          <button
+            type="submit"
+            disabled={workerPreview || status === "submitting"}
+            className="w-full mt-4 px-6 py-3 text-base font-semibold bg-red text-white rounded-md hover:bg-red-hover transition-colors min-h-[44px] disabled:opacity-60"
+          >
+            {status === "submitting" ? "Please wait…" : registering ? "Create account" : "Sign in"}
+          </button>
+        </form>
+        <button type="button" disabled={status === "submitting"} onClick={() => { setRegistering(!registering); setSignInError(""); }} className="mt-4 text-sm underline">{registering ? "Already have an account? Sign in" : "New here? Create an account"}</button>
         <nav aria-label="Legal" className="flex justify-center gap-5 mt-6 text-xs text-text-secondary">
           <Link to="/privacy" className="hover:text-red underline underline-offset-4">Privacy Policy</Link>
           <Link to="/terms" className="hover:text-red underline underline-offset-4">Terms of Service</Link>

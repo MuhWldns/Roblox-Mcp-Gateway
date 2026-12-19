@@ -109,9 +109,9 @@ func TestE2EProductionMatrix(t *testing.T) {
 		// and the real /mcp gateway, relayed through a live trial bridge.
 		user := st.login("subject-row4")
 		credentialToken, deviceID := st.enroll(user, claim("workstation-row4"))
-		st.seedStudio(deviceID, st.latestUserID(), "studio-row4")
 		runner := st.startBridge(credentialToken, deviceID, "row4 device", 1)
 		runner.awaitConnected(15 * time.Second)
+		st.seedStudio(deviceID, st.latestUserID(), "studio-row4")
 		st.awaitRegistry(deviceID, true, 5*time.Second)
 
 		clientID := st.registerConnector("https://chatgpt.com/aip/connector-e2egate", "https://chatgpt.com/aip/oauth/callback")
@@ -144,9 +144,9 @@ func TestE2EProductionMatrix(t *testing.T) {
 		// independent connector flow under a second client identity.
 		user := st.login("subject-row5")
 		credentialToken, deviceID := st.enroll(user, claim("workstation-row5"))
-		st.seedStudio(deviceID, st.latestUserID(), "studio-row5")
 		runner := st.startBridge(credentialToken, deviceID, "row5 device", 1)
 		runner.awaitConnected(15 * time.Second)
+		st.seedStudio(deviceID, st.latestUserID(), "studio-row5")
 		clientID := st.registerConnector("https://claude.ai/api/mcp/e2egate", "https://claude.ai/oauth/callback")
 		flow := st.connectorFlow(user, clientID, "https://claude.ai/oauth/callback", deviceID, st.studioSessionID(deviceID, "studio-row5"))
 		flow.openMCPSession()
@@ -158,7 +158,7 @@ func TestE2EProductionMatrix(t *testing.T) {
 
 	t.Run("row06_wrong_account_and_cross_user_device_studio_denials", func(t *testing.T) {
 		st.useT(t)
-		// (a) Wrong Roblox account: device A's credential presented on
+		// (a) Wrong dashboard account: device A's credential presented on
 		// device B's identity is refused before any validated envelope.
 		userB := st.login("subject-row6b")
 		credB, deviceB := st.enroll(userB, claim("workstation-row6b"))
@@ -245,10 +245,7 @@ func TestE2EProductionMatrix(t *testing.T) {
 
 	t.Run("row07_expired_trial_blocks_gated_paths_dashboard_download_stay", func(t *testing.T) {
 		st.useT(t)
-		userID := gateUUID(t)
-		st.exec("INSERT INTO users (id) VALUES (?)", userID)
-		st.exec("INSERT INTO user_identities (id, user_id, provider, provider_subject, display_name, status) VALUES (?, ?, 'roblox', 'subject-row7', 'Expired Fixture', 'active')",
-			gateUUID(t), userID)
+		userID := st.queryString("SELECT user_id FROM user_identities WHERE provider = 'dashboard' AND provider_subject = ? LIMIT 1", st.accountSubject("subject-row7"))
 		st.exec("INSERT INTO trial_entitlements (id, user_id, started_at, ends_at) VALUES (?, ?, ?, ?)",
 			gateUUID(t), userID, time.Now().UTC().Add(-15*24*time.Hour), time.Now().UTC().Add(-24*time.Hour))
 		deviceID := gateUUID(t)
@@ -441,10 +438,10 @@ func TestE2EProductionMatrix(t *testing.T) {
 		user := st.login("subject-row11")
 		userID := st.latestUserID()
 		credentialToken, deviceID := st.enroll(user, claim("workstation-row11"))
-		st.seedStudio(deviceID, userID, "studio-ambiguity-a")
-		st.seedStudio(deviceID, userID, "studio-ambiguity-b")
 		runner := st.startBridge(credentialToken, deviceID, "row11 device", 2)
 		runner.awaitConnected(15 * time.Second)
+		st.seedStudio(deviceID, userID, "studio-ambiguity-a")
+		st.seedStudio(deviceID, userID, "studio-ambiguity-b")
 
 		clientID := st.registerConnector("https://ambiguity.example/connector", "https://ambiguity.example/callback")
 		flow := st.connectorFlow(user, clientID, "https://ambiguity.example/callback", deviceID, "")
@@ -477,10 +474,10 @@ func TestE2EProductionMatrix(t *testing.T) {
 		// connector request, and never deliver the old tag to that child.
 		user := st.login("subject-row12")
 		credentialToken, deviceID := st.enroll(user, claim("workstation-row12"))
-		st.seedStudio(deviceID, st.latestUserID(), "studio-row12")
 		clientID := st.registerConnector("https://replay.example/connector", "https://replay.example/callback")
 		runner := st.startBridge(credentialToken, deviceID, "row12 device", 1)
 		runner.awaitConnected(15 * time.Second)
+		st.seedStudio(deviceID, st.latestUserID(), "studio-row12")
 		flow := st.connectorFlow(user, clientID, "https://replay.example/callback", deviceID, st.studioSessionID(deviceID, "studio-row12"))
 		flow.openMCPSession()
 

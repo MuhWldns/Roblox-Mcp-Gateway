@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RouterProvider, createMemoryRouter } from "react-router";
 
@@ -74,6 +74,16 @@ const csrfUrl = "GET /api/v1/csrf";
 const claimUrl = "GET /api/v1/enrollments/claim";
 const approveUrl = "POST /api/v1/enrollments/approve";
 const logoutUrl = "POST /api/v1/auth/logout";
+const loginCsrfUrl = "GET /api/v1/auth/login/csrf";
+const loginUrl = "POST /api/v1/auth/login";
+const email = "owner@example.com";
+const password = " sample passphrase with spaces ";
+
+async function submitLogin(attempt = password) {
+  fireEvent.change(await screen.findByLabelText("Email"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: attempt } });
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+}
 
 const freshMe = { user_id: "u1", display_name: "Builder 1516563360", trial: null };
 const metadata = {
@@ -97,31 +107,100 @@ describe("dashboard shell routing", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it("redirects unauthenticated visitors to the login page", async () => {
-    installFetch({ [meUrl]: { status: 401 } });
+  it("signs in with a separate CSRF token and returns to the protected route", async () => {
+    const setItem = vi.fn();
+    vi.stubGlobal("localStorage", { setItem });
+    vi.stubGlobal("sessionStorage", { setItem });
+    const calls = installFetch({
+      [meUrl]: [{ status: 401 }, { status: 401 }, { json: freshMe }],
+      [loginCsrfUrl]: { json: { csrf_token: "login-token" } },
+      [loginUrl]: { status: 204 },
+      "GET /api/v1/devices": { json: { devices: [] } },
+    });
 
-    await renderShellAt("/devices");
+    const router = await renderShellAt("/devices");
 
-    expect((await screen.findByRole("link", { name: /continue with/i })).getAttribute("href")).toBe("/api/v1/auth/roblox/login?next=%2Fdevices");
+    expect((await screen.findByLabelText("Email")).getAttribute("type")).toBe("email");
+    expect(screen.getByLabelText("Password").getAttribute("type")).toBe("password");
     expect(screen.getByRole("link", { name: "Privacy Policy" }).getAttribute("href")).toBe("/privacy");
     expect(screen.getByRole("link", { name: "Terms of Service" }).getAttribute("href")).toBe("/terms");
+    await submitLogin();
+    await screen.findByTestId("page-devices");
+    expect(router.state.location.pathname).toBe("/devices");
+    expect(calls.filter((call) => call.path.startsWith("/api/v1/auth/"))).toEqual([
+      { method: "GET", path: "/api/v1/auth/login/csrf", credentials: "include", headers: {} },
+      {
+        method: "POST", path: "/api/v1/auth/login", credentials: "include",
+        headers: { "content-type": "application/json", "x-csrf-token": "login-token" },
+        body: JSON.stringify({ email, password }),
+      },
+    ]);
+    expect(setItem).not.toHaveBeenCalled();
   });
 
-  it("preserves an OAuth authorize continuation when starting Roblox login", async () => {
-    installFetch({ [meUrl]: { status: 401 } });
+  it("clears an incorrect password and retries with a new login CSRF token before MCP consent", async () => {
+    const calls = installFetch({
+      [meUrl]: { status: 401 },
+      [loginCsrfUrl]: [{ json: { csrf_token: "token-one" } }, { json: { csrf_token: "token-two" } }],
+      [loginUrl]: [{ status: 401 }, { status: 204 }],
+    });
     const continuation =
       "/oauth/authorize?client_id=https%3A%2F%2Fchatgpt.com%2Fconnector&state=opaque&scope=mcp%3Aconnect+studio%3Aread";
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 
     await renderShellAt(`/login?next=${encodeURIComponent(continuation)}`);
 
-    const link = await screen.findByRole("link", { name: /continue with/i });
-    const target = new URL(link.getAttribute("href") ?? "", "http://localhost");
-    expect(target.pathname).toBe("/api/v1/auth/roblox/login");
-    expect(target.searchParams.get("next")).toBe(continuation);
+    await submitLogin("incorrect password");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/incorrect email or password/i);
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe(email);
+    expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
+    expect(document.activeElement).toBe(screen.getByLabelText("Password"));
+    expect(click).not.toHaveBeenCalled();
+    await submitLogin();
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.instances[0] as HTMLAnchorElement).getAttribute("href")).toBe(continuation);
+    expect(calls.filter((call) => call.method === "POST").map((call) => call.headers["x-csrf-token"]))
+      .toEqual(["token-one", "token-two"]);
   });
+
+  it("does not submit credentials when login CSRF issuance fails", async () => {
+    const calls = installFetch({ [meUrl]: { status: 401 }, [loginCsrfUrl]: { status: 503 } });
+    await renderShellAt("/login");
+    await submitLogin();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/could not sign in/i);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it.each(["//example.com/oauth/authorize", "/oauth/authorize/../setup", "/api/v1/auth/logout"])(
+    "ignores an unsafe login destination %s",
+    async (next) => {
+      installFetch({
+        [meUrl]: { json: freshMe },
+        "GET /api/v1/devices": { json: { devices: [] } },
+        "GET /api/v1/studios": { json: { studios: [] } },
+        "GET /api/v1/connectors": { json: { connectors: [] } },
+      });
+      const router = await renderShellAt(`/login?next=${encodeURIComponent(next)}`);
+      await waitFor(() => expect(router.state.location.pathname).toBe("/setup"));
+    },
+  );
+
+  it("keeps the form available when sign-in is rate limited", async () => {
+    installFetch({
+      [meUrl]: { status: 401 },
+      [loginCsrfUrl]: { json: { csrf_token: "login-token" } },
+      [loginUrl]: { status: 429 },
+    });
+    await renderShellAt("/login");
+    await submitLogin();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/too many sign-in attempts/i);
+    expect(screen.getByRole("button", { name: "Sign in" }).hasAttribute("disabled")).toBe(false);
+  });
+
   it("resumes OAuth authorization for an already authenticated visitor", async () => {
     installFetch({ [meUrl]: { json: freshMe } });
     const continuation = "/oauth/authorize?client_id=chatgpt&state=opaque";
@@ -238,7 +317,7 @@ describe("dashboard shell routing", () => {
       const call = calls.find((entry) => entry.path === "/api/v1/auth/logout");
       expect(call?.headers["x-csrf-token"]).toBe("csrf-first");
     });
-    expect((await screen.findByRole("link", { name: /continue with/i })).getAttribute("href")).toBe("/api/v1/auth/roblox/login");
+    await screen.findByLabelText("Password");
 
     // Signing back in must not reuse the CSRF token from the dead session.
     await router.navigate("/enroll?code=rkuc_TEST123");
@@ -263,7 +342,7 @@ describe("dashboard shell routing", () => {
     await renderShellAt("/devices");
     await screen.findByText("Signed in as Builder 1516563360");
     await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    await screen.findByRole("link", { name: /continue with/i });
+    await screen.findByLabelText("Password");
 
     expect(calls.length).toBeGreaterThan(2);
     for (const call of calls) {

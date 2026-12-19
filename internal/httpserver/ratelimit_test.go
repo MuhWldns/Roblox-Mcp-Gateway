@@ -19,12 +19,12 @@ import (
 	"github.com/go-sql-driver/mysql"
 
 	"robloxkit/internal/audit"
+	"robloxkit/internal/dashboardauth"
 	"robloxkit/internal/device"
 	"robloxkit/internal/entitlement"
 	"robloxkit/internal/health"
 	"robloxkit/internal/mcpoauth"
 	"robloxkit/internal/mysqlstore"
-	"robloxkit/internal/robloxauth"
 	"robloxkit/internal/session"
 )
 
@@ -428,7 +428,7 @@ func TestRateLimitMiddlewareWrites429WithRetryAfterAndSanitizedBody(t *testing.T
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
@@ -608,7 +608,7 @@ func newLimitStack(t *testing.T, budgets map[Class]Budget, mutate func(cfg *Conf
 	}
 	cfg := Config{
 		Sessions:         sessions,
-		RobloxAuth:       &robloxauth.Handler{SuccessRedirect: "/"},
+		Login:            &dashboardauth.Service{},
 		IdentityReader:   deviceStore,
 		Entitlements:     entitlements,
 		Download:         download,
@@ -670,8 +670,8 @@ func (s *limitStack) do(t *testing.T, method, path string, cookies []*http.Cooki
 
 func (s *limitStack) login(t *testing.T, subject string) (*http.Cookie, string) {
 	t.Helper()
-	user, err := s.identities.UpsertRobloxIdentity(t.Context(), robloxauth.RobloxIdentity{
-		Subject: subject, Username: subject, DisplayName: "Builder " + subject,
+	user, err := s.identities.UpsertDashboardIdentity(t.Context(), dashboardauth.Identity{
+		Subject: subject, DisplayName: "Builder " + subject,
 	})
 	if err != nil {
 		t.Fatalf("upsert identity: %v", err)
@@ -729,13 +729,13 @@ func assertRateLimited(t *testing.T, res *http.Response, where string) {
 func TestRouterLimitsLoginBeginBurst(t *testing.T) {
 	stack := newLimitStack(t, map[Class]Budget{ClassLogin: testBudget(2)}, nil)
 	for i := range 2 {
-		res := stack.do(t, http.MethodGet, "/api/v1/auth/roblox/login", nil, nil, "")
+		res := stack.do(t, http.MethodGet, "/api/v1/auth/login/csrf", nil, nil, "")
 		res.Body.Close()
 		if res.StatusCode == http.StatusTooManyRequests {
 			t.Fatalf("login request %d rate limited within burst", i+1)
 		}
 	}
-	assertRateLimited(t, stack.do(t, http.MethodGet, "/api/v1/auth/roblox/login", nil, nil, ""), "third login")
+	assertRateLimited(t, stack.do(t, http.MethodGet, "/api/v1/auth/login/csrf", nil, nil, ""), "third login")
 }
 
 func TestRouterLimitBudgetsArePerClass(t *testing.T) {
@@ -744,8 +744,8 @@ func TestRouterLimitBudgetsArePerClass(t *testing.T) {
 		ClassEnroll: testBudget(50),
 	}, nil)
 	// Exhaust the login budget.
-	stack.do(t, http.MethodGet, "/api/v1/auth/roblox/login", nil, nil, "").Body.Close()
-	assertRateLimited(t, stack.do(t, http.MethodGet, "/api/v1/auth/roblox/login", nil, nil, ""), "second login")
+	stack.do(t, http.MethodGet, "/api/v1/auth/login/csrf", nil, nil, "").Body.Close()
+	assertRateLimited(t, stack.do(t, http.MethodGet, "/api/v1/auth/login/csrf", nil, nil, ""), "second login")
 	// The enrollment budget is untouched.
 	res := stack.do(t, http.MethodPost, "/api/v1/device/enrollment/begin", nil,
 		http.Header{"Content-Type": []string{"application/json"}},
@@ -861,7 +861,7 @@ func TestRouterTrustedLoopbackProxyDistinctClientsGetDistinctBuckets(t *testing.
 	})
 
 	// Two requests from loopback proxy with different X-Forwarded-For clients
-	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req1.RemoteAddr = "127.0.0.1:54321"
 	req1.Header.Set("X-Forwarded-For", "198.51.100.1")
 	rec1 := httptest.NewRecorder()
@@ -871,7 +871,7 @@ func TestRouterTrustedLoopbackProxyDistinctClientsGetDistinctBuckets(t *testing.
 	}
 
 	// Same client should now be rate limited (exhausted burst of 1)
-	req1Repeat := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req1Repeat := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req1Repeat.RemoteAddr = "127.0.0.1:54321"
 	req1Repeat.Header.Set("X-Forwarded-For", "198.51.100.1")
 	rec1Repeat := httptest.NewRecorder()
@@ -881,7 +881,7 @@ func TestRouterTrustedLoopbackProxyDistinctClientsGetDistinctBuckets(t *testing.
 	}
 
 	// Distinct client behind the same trusted loopback proxy must get its own bucket
-	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req2.RemoteAddr = "127.0.0.1:54321"
 	req2.Header.Set("X-Forwarded-For", "198.51.100.2")
 	rec2 := httptest.NewRecorder()
@@ -899,7 +899,7 @@ func TestRouterUntrustedPeerCannotSpoofClientIP(t *testing.T) {
 	})
 
 	// Attacker connecting directly from untrusted peer 203.0.113.5 tries spoofing X-Forwarded-For
-	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req1.RemoteAddr = "203.0.113.5:12345"
 	req1.Header.Set("X-Forwarded-For", "198.51.100.1")
 	rec1 := httptest.NewRecorder()
@@ -910,7 +910,7 @@ func TestRouterUntrustedPeerCannotSpoofClientIP(t *testing.T) {
 
 	// Attacker sends another request with a different spoofed X-Forwarded-For;
 	// since untrusted peer RemoteAddr 203.0.113.5 is the bucket key, this must be rate limited (429)
-	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req2.RemoteAddr = "203.0.113.5:12345"
 	req2.Header.Set("X-Forwarded-For", "198.51.100.2")
 	rec2 := httptest.NewRecorder()
@@ -929,7 +929,7 @@ func TestRouterMultipleTrustedHopsResolvesRightToLeft(t *testing.T) {
 
 	// Direct peer is 10.0.0.1 (trusted). XFF has spoofed left-most 1.2.3.4, client 198.51.100.23, intermediate proxy 172.16.1.1 (trusted).
 	// Right-to-left resolution should identify 198.51.100.23 as the client principal.
-	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req1 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req1.RemoteAddr = "10.0.0.1:443"
 	req1.Header.Set("X-Forwarded-For", "1.2.3.4, 198.51.100.23, 172.16.1.1")
 	rec1 := httptest.NewRecorder()
@@ -939,7 +939,7 @@ func TestRouterMultipleTrustedHopsResolvesRightToLeft(t *testing.T) {
 	}
 
 	// Second request from same client 198.51.100.23 (even if spoofed leftmost differs) must be rate limited (429)
-	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+	req2 := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 	req2.RemoteAddr = "10.0.0.1:443"
 	req2.Header.Set("X-Forwarded-For", "9.9.9.9, 198.51.100.23, 172.16.1.1")
 	rec2 := httptest.NewRecorder()
@@ -965,7 +965,7 @@ func TestRouterMalformedForwardedHeadersFailClosed(t *testing.T) {
 	}
 
 	for _, vals := range malformedValues {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/roblox/login", nil)
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/login/csrf", nil)
 		req.RemoteAddr = "10.0.0.1:443"
 		for _, v := range vals {
 			req.Header.Add("X-Forwarded-For", v)

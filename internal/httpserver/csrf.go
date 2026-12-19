@@ -56,6 +56,7 @@ func (c *CSRF) Issue(w http.ResponseWriter, _ *http.Request) {
 		SameSite: http.SameSiteStrictMode,
 		MaxAge:   int(maxAge / time.Second),
 	})
+	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]string{"csrf_token": token})
@@ -74,13 +75,17 @@ func (c *CSRF) Require(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		cookie, err := r.Cookie(CSRFCookieName)
-		header := r.Header.Get(CSRFHeader)
-		if err != nil || cookie.Value == "" || header == "" ||
-			subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(header)) != 1 {
+		if !validCSRFPair(r) {
 			writeAPIError(w, http.StatusForbidden, "csrf token missing or invalid")
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// Login needs the same protection before a session cookie exists.
+func validCSRFPair(r *http.Request) bool {
+	cookie, err := r.Cookie(CSRFCookieName)
+	header := r.Header.Get(CSRFHeader)
+	return err == nil && header != "" && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(header)) == 1
 }
