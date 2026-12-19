@@ -149,13 +149,11 @@ afterEach(() => {
 });
 
 describe("admin index", () => {
-  it("links the three privileged tools", () => {
+  it("renders the admin workspace", async () => {
+    installFetch({ "GET /api/v1/admin/users": { json: { users: [{ id: "user-picked", display_name: "Builder", subject: "1234" }], next: "" } } });
     renderAt("/admin", <Admin />);
-
     expect(screen.getByTestId("page-admin")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Transfer a license slot" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Run an identity recovery" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Extend a trial" })).toBeTruthy();
+    expect(await screen.findByText("Builder")).toBeTruthy();
   });
 });
 

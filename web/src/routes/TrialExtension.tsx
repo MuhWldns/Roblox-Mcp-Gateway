@@ -3,10 +3,11 @@ import { Navigate, useSearchParams } from "react-router";
 import {
   type AdminTrialPreview,
   ApiError,
-  UnauthorizedError,
   adminExtendTrial,
   getAdminTrialPreview,
 } from "../api/client";
+import { adminLoadState, adminNoAccess } from "../adminAccess";
+import AdminNoAccess from "../components/AdminNoAccess";
 import StatusBadge from "../components/StatusBadge";
 
 export default function TrialExtension() {
@@ -38,15 +39,11 @@ export default function TrialExtension() {
       setNewEndsAt("");
     } catch (error) {
       setPreview(null);
-      if (error instanceof UnauthorizedError) {
-        setDenied(true);
-      } else if (error instanceof ApiError && error.status === 403) {
-        setForbidden(true);
-      } else if (error instanceof ApiError && error.status === 404) {
-        setNotFound(true);
-      } else {
-        setFailed(true);
-      }
+      const state = adminLoadState(error);
+      if (state === "denied") setDenied(true);
+      else if (state === "forbidden") setForbidden(true);
+      else if (state === "notfound") setNotFound(true);
+      else setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -81,7 +78,7 @@ export default function TrialExtension() {
       } else if (error instanceof ApiError && error.status === 404) {
         setActionError("No trial entitlement was found for this user.");
       } else if (error instanceof ApiError && error.status === 403) {
-        setActionError("You do not have administrator access.");
+        setActionError(adminNoAccess);
       } else {
         setActionError("The extension failed. Please try again.");
       }
@@ -98,9 +95,7 @@ export default function TrialExtension() {
     return (
       <section data-testid="page-admin-extension" aria-labelledby="extension-title">
         <h2 id="extension-title">Extend a trial</h2>
-        <p data-testid="extension-forbidden" role="alert">
-          You do not have administrator access.
-        </p>
+        <AdminNoAccess testId="extension-forbidden" />
       </section>
     );
   }

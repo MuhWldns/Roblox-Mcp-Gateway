@@ -65,6 +65,7 @@ export default function Dashboard() {
 
   const activeDevices = devices?.filter((d) => d.status === "active") ?? [];
   const onlineDevices = activeDevices.filter((d) => d.online);
+  const offlineDevices = activeDevices.filter((d) => !d.online);
   const activeStudios = studios?.filter((s) => s.status === "active" && !s.ended_at) ?? [];
   const activeConnectors = connectors?.filter((c) => !c.revoked_at) ?? [];
 
@@ -74,28 +75,29 @@ export default function Dashboard() {
       ? trialDaysRemaining(trial.ends_at, meSnapshot.clock)
       : null;
 
+  const attention: string[] = [];
+  if (devices !== null && studios !== null && connectors !== null) {
+    if (activeDevices.length === 0) attention.push("No computers connected yet — pair one to start the trial clock.");
+    if (offlineDevices.length > 0) attention.push(`${offlineDevices.length} connected ${offlineDevices.length === 1 ? "computer is" : "computers are"} offline.`);
+    if (activeConnectors.length === 0 && activeDevices.length > 0) attention.push("No AI assistant authorized yet.");
+  }
+  const attentionCount = attention.length;
+
   return (
-    <section aria-labelledby="dashboard-title" className="animate-[pageEnter_200ms_ease] max-w-4xl">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <div>
-          <h2 id="dashboard-title" className="text-2xl font-bold text-navy mb-1">
+    <section aria-labelledby="dashboard-title" className="animate-[pageEnter_200ms_ease] max-w-none">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-5 mb-6">
+        <div className="min-w-0 max-w-[70ch]">
+          <h2 id="dashboard-title" className="text-[1.65rem] leading-tight font-bold tracking-[-0.02em] text-navy mb-1">
             Dashboard
           </h2>
           <p className="text-sm text-text-secondary m-0">
             Real-time overview of your Buildly infrastructure and AI connections.
           </p>
         </div>
-        <div className="flex gap-3">
-          <Link
-            to="/download"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-navy text-white rounded-md hover:bg-navy-light transition-colors no-underline"
-          >
-            Download Companion
-          </Link>
+        <div className="flex flex-wrap gap-2">
           <Link
             to="/setup"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-red text-white rounded-md hover:bg-red-hover transition-colors no-underline"
+            className="inline-flex items-center px-4 min-h-[36px] text-sm font-semibold bg-red text-white rounded-md hover:bg-red-hover transition-colors no-underline"
           >
             Setup Guide
           </Link>
@@ -103,110 +105,88 @@ export default function Dashboard() {
       </div>
 
       {error && (
-        <div role="alert" className="mb-6 p-4 bg-error-bg text-red border border-red/20 rounded-lg text-sm">
+        <div role="alert" className="mb-6 px-4 py-3 bg-error-bg text-red border border-red rounded-md text-sm font-medium">
           {error}
         </div>
       )}
 
       {loading && !devices ? (
-        <p role="status" className="text-sm text-text-secondary">
-          Loading workspace status...
-        </p>
+        <div role="status" aria-label="Loading workspace status">
+          <p className="text-sm text-text-secondary">Loading workspace status…</p>
+          <div className="console-ledger mb-6" aria-hidden="true">
+            <div className="console-ledger-row"><div className="skeleton h-4 w-24" /><div className="skeleton h-7 w-16" /></div>
+            <div className="console-ledger-row"><div className="skeleton h-4 w-24" /><div className="skeleton h-7 w-16" /></div>
+            <div className="console-ledger-row"><div className="skeleton h-4 w-24" /><div className="skeleton h-7 w-16" /></div>
+            <div className="console-ledger-row"><div className="skeleton h-4 w-24" /><div className="skeleton h-7 w-16" /></div>
+          </div>
+        </div>
       ) : (
         <>
-          {/* Quick Metrics Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div className="bg-white border border-border rounded-xl p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  Computers
-                </span>
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    onlineDevices.length > 0 ? "bg-emerald-500" : "bg-text-muted/40"
-                  }`}
-                />
-              </div>
-              <div className="text-2xl font-extrabold text-navy">
-                {onlineDevices.length}{" "}
-                <span className="text-xs font-normal text-text-muted">/ {activeDevices.length} online</span>
-              </div>
-              <Link to="/devices" className="text-xs text-red font-semibold hover:underline mt-2 inline-block">
-                Manage computers &rarr;
-              </Link>
+          <div className="console-ledger mb-6" role="status" aria-label="Live workspace state">
+            <div className="console-ledger-row console-ledger-head">
+              <span className="console-ledger-live">
+                <span aria-hidden="true" className="console-live-dot" />
+                Live state
+              </span>
+              <span className="console-ledger-note">Refreshes every 10 seconds</span>
             </div>
-
-            <div className="bg-white border border-border rounded-xl p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  Studios
-                </span>
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    activeStudios.length > 0 ? "bg-emerald-500" : "bg-text-muted/40"
-                  }`}
-                />
+            <dl className="m-0 p-0 list-none grid grid-cols-2 lg:grid-cols-4">
+              <div className="console-stat">
+                <dt className="console-stat-label">Computers</dt>
+                <dd className="console-stat-value">
+                  {onlineDevices.length}
+                  <span className="console-stat-sub">/ {activeDevices.length} online</span>
+                </dd>
+                <Link to="/devices" className="console-stat-link">
+                  Manage computers &rarr;
+                </Link>
               </div>
-              <div className="text-2xl font-extrabold text-navy">{activeStudios.length}</div>
-              <Link to="/studios" className="text-xs text-red font-semibold hover:underline mt-2 inline-block">
-                View Studio sessions &rarr;
-              </Link>
-            </div>
-
-            <div className="bg-white border border-border rounded-xl p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  AI Connectors
-                </span>
-                <span
-                  className={`w-2.5 h-2.5 rounded-full ${
-                    activeConnectors.length > 0 ? "bg-emerald-500" : "bg-text-muted/40"
-                  }`}
-                />
+              <div className="console-stat">
+                <dt className="console-stat-label">Studios</dt>
+                <dd className="console-stat-value">{activeStudios.length}</dd>
+                <Link to="/studios" className="console-stat-link">
+                  View Studio sessions &rarr;
+                </Link>
               </div>
-              <div className="text-2xl font-extrabold text-navy">{activeConnectors.length}</div>
-              <Link to="/connectors" className="text-xs text-red font-semibold hover:underline mt-2 inline-block">
-                Configure AI &rarr;
-              </Link>
-            </div>
-
-            <div className="bg-white border border-border rounded-xl p-5 shadow-xs">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-                  License
-                </span>
+              <div className="console-stat">
+                <dt className="console-stat-label">AI Connectors</dt>
+                <dd className="console-stat-value">{activeConnectors.length}</dd>
+                <Link to="/connectors" className="console-stat-link">
+                  Configure AI &rarr;
+                </Link>
               </div>
-              <div className="text-lg font-bold text-navy">
-                {trial?.active ? (
-                  <span className="text-emerald-600 font-extrabold">
-                    {daysLeft !== null ? `${daysLeft} days trial` : "Trial Active"}
-                  </span>
-                ) : (
-                  <span className="text-text-muted font-normal text-sm">Free / Inactive</span>
-                )}
+              <div className="console-stat">
+                <dt className="console-stat-label">License</dt>
+                <dd className="console-stat-value console-stat-value--small">
+                  {trial?.active ? (
+                    <span className="text-success font-bold">
+                      {daysLeft !== null ? `${daysLeft} days trial` : "Trial Active"}
+                    </span>
+                  ) : (
+                    <span className="text-text-muted font-normal text-sm">Free / Inactive</span>
+                  )}
+                </dd>
+                <Link to="/license" className="console-stat-link">
+                  License details &rarr;
+                </Link>
               </div>
-              <Link to="/license" className="text-xs text-red font-semibold hover:underline mt-2 inline-block">
-                License details &rarr;
-              </Link>
-            </div>
+            </dl>
           </div>
 
-          {/* Detailed Lists */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Connected Computers Card */}
-            <div className="bg-white border border-border rounded-xl p-6 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-navy m-0">Computers</h3>
-                <Link to="/devices" className="text-xs text-red font-semibold hover:underline">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-start">
+            <section aria-labelledby="dashboard-computers-title" className="panel console-panel p-0 overflow-hidden">
+              <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-3 border-b border-border">
+                <h3 id="dashboard-computers-title" className="text-base font-semibold text-navy m-0">Computers</h3>
+                <Link to="/devices" className="text-xs text-navy font-semibold hover:underline hover:underline-offset-4 inline-flex items-center min-h-[32px]">
                   View all
                 </Link>
               </div>
               {activeDevices.length === 0 ? (
-                <div className="text-center py-6 border border-dashed border-border rounded-lg bg-surface-alt">
-                  <p className="text-sm text-text-secondary mb-3">No computers connected yet.</p>
+                <div className="empty-state m-4">
+                  <p className="text-sm text-text-secondary m-0 mb-3">No computers connected yet.</p>
                   <Link
                     to="/download"
-                    className="inline-flex items-center px-3 py-1.5 text-xs font-semibold bg-red text-white rounded-md no-underline hover:bg-red-hover"
+                    className="inline-flex items-center px-4 min-h-[36px] text-xs font-semibold bg-red text-white rounded-md no-underline hover:bg-red-hover transition-colors"
                   >
                     Download Companion
                   </Link>
@@ -214,10 +194,10 @@ export default function Dashboard() {
               ) : (
                 <ul className="list-none p-0 m-0 divide-y divide-border">
                   {activeDevices.slice(0, 4).map((device) => (
-                    <li key={device.id} className="py-3 flex items-center justify-between">
-                      <div>
-                        <div className="text-sm font-semibold text-navy">{device.name}</div>
-                        <div className="text-xs text-text-muted">
+                    <li key={device.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-navy truncate">{device.name}</div>
+                        <div className="text-xs text-text-muted truncate">
                           {device.hostname || "Unknown Host"} &middot; {device.platform || "Windows"}
                         </div>
                       </div>
@@ -226,43 +206,63 @@ export default function Dashboard() {
                   ))}
                 </ul>
               )}
-            </div>
+            </section>
 
-            {/* AI Connectors Card */}
-            <div className="bg-white border border-border rounded-xl p-6 shadow-xs">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-base font-bold text-navy m-0">AI Connectors</h3>
-                <Link to="/connectors" className="text-xs text-red font-semibold hover:underline">
-                  View all
-                </Link>
-              </div>
-              {activeConnectors.length === 0 ? (
-                <div className="text-center py-6 border border-dashed border-border rounded-lg bg-surface-alt">
-                  <p className="text-sm text-text-secondary mb-3">No AI assistant authorized yet.</p>
-                  <Link
-                    to="/download#chatgpt-setup-title"
-                    className="inline-flex items-center px-3 py-1.5 text-xs font-semibold bg-navy text-white rounded-md no-underline hover:bg-navy-light"
-                  >
-                    Connect ChatGPT / Claude
+            <div className="grid gap-4">
+              <section aria-labelledby="dashboard-attention-title" className="panel console-panel p-5">
+                <div className="flex items-baseline justify-between gap-4 mb-2">
+                  <h3 id="dashboard-attention-title" className="text-base font-semibold text-navy m-0">Needs attention</h3>
+                  <span className="font-mono text-xs text-text-muted tabular-nums" aria-label={`${attentionCount} open items`}>
+                    {attentionCount} open
+                  </span>
+                </div>
+                {attentionCount === 0 ? (
+                  <p className="m-0 text-sm text-text-secondary">No dashboard actions need attention.</p>
+                ) : (
+                  <ul className="list-none p-0 m-0 grid gap-2">
+                    {attention.map((item) => (
+                      <li key={item} className="flex items-start gap-2 text-sm text-navy">
+                        <span aria-hidden="true" className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-red" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section aria-labelledby="dashboard-connectors-title" className="panel console-panel p-0 overflow-hidden">
+                <div className="flex items-center justify-between gap-4 px-5 pt-4 pb-3 border-b border-border">
+                  <h3 id="dashboard-connectors-title" className="text-base font-semibold text-navy m-0">AI Connectors</h3>
+                  <Link to="/connectors" className="text-xs text-navy font-semibold hover:underline hover:underline-offset-4 inline-flex items-center min-h-[32px]">
+                    View all
                   </Link>
                 </div>
-              ) : (
-                <ul className="list-none p-0 m-0 divide-y divide-border">
-                  {activeConnectors.slice(0, 4).map((connector) => (
-                    <li key={connector.id} className="py-3 flex items-center justify-between">
-                      <div>
-                        <div className="text-sm font-semibold text-navy">{connector.client_name}</div>
-                        <div className="text-xs text-text-muted">
-                          {connector.scopes.join(", ")}
+                {activeConnectors.length === 0 ? (
+                  <div className="empty-state m-4">
+                    <p className="text-sm text-text-secondary m-0 mb-3">No AI assistant authorized yet.</p>
+                    <Link
+                      to="/download#chatgpt-setup-title"
+                      className="inline-flex items-center px-4 min-h-[36px] text-xs font-semibold bg-navy text-white rounded-md no-underline hover:bg-navy-light transition-colors"
+                    >
+                      Connect ChatGPT / Claude
+                    </Link>
+                  </div>
+                ) : (
+                  <ul className="list-none p-0 m-0 divide-y divide-border">
+                    {activeConnectors.slice(0, 4).map((connector) => (
+                      <li key={connector.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-navy truncate">{connector.client_name}</div>
+                          <div className="text-xs text-text-muted truncate">
+                            {connector.scopes.join(", ")}
+                          </div>
                         </div>
-                      </div>
-                      <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
-                        Active
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+                        <StatusBadge status="active" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </div>
           </div>
         </>

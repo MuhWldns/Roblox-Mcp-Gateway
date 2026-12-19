@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { getMe } from "../api/client";
 import Metadata from "../components/Metadata";
+import TutorialVideo from "../components/TutorialVideo";
 
 const steps = [
   {
@@ -57,21 +58,32 @@ export default function Home() {
                 </span>
               </div>
             </div>
-            {signedIn ? (
-              <Link
-                to="/dashboard"
-                className="text-sm font-semibold text-navy px-4 py-2 min-h-[36px] inline-flex items-center border border-border rounded-md bg-white hover:bg-surface-alt transition-colors no-underline"
+            <div className="flex items-center gap-3">
+              <a
+                href="https://discord.gg/B6mgc4JF4"
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-semibold text-text-secondary hover:text-navy px-3 py-1.5 inline-flex items-center gap-1.5 rounded-md hover:bg-surface-alt transition-colors no-underline"
               >
-                Open dashboard
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="text-sm font-semibold text-white px-4 py-2 min-h-[36px] inline-flex items-center bg-navy rounded-md hover:bg-navy-light transition-colors no-underline"
-              >
-                Sign in
-              </Link>
-            )}
+                <span>Discord</span>
+                <span className="text-[10px] text-white bg-[#5865F2] px-1.5 py-0.5 rounded font-bold">Help</span>
+              </a>
+              {signedIn ? (
+                <Link
+                  to="/dashboard"
+                  className="text-sm font-semibold text-navy px-4 py-2 min-h-[36px] inline-flex items-center border border-border rounded-md bg-white hover:bg-surface-alt transition-colors no-underline"
+                >
+                  Open dashboard
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="text-sm font-semibold text-white px-4 py-2 min-h-[36px] inline-flex items-center bg-navy rounded-md hover:bg-navy-light transition-colors no-underline"
+                >
+                  Sign in
+                </Link>
+              )}
+            </div>
           </div>
         </header>
 
@@ -109,6 +121,10 @@ export default function Home() {
             </div>
           </section>
 
+          <div className="max-w-[960px] mx-auto px-4 pb-12">
+            <TutorialVideo />
+          </div>
+
           <section id="how" aria-label="How Buildly works" className="max-w-[960px] mx-auto px-4 pb-12">
             <ol className="list-none p-0 m-0 grid gap-4 sm:grid-cols-3">
               {steps.map((step, index) => (
@@ -124,7 +140,22 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-            <p className="text-center text-sm text-text-muted mt-8 mb-0">
+            <div className="mt-8 rounded-xl bg-white border border-border p-6 text-center max-w-[640px] mx-auto shadow-sm">
+              <h3 className="text-base font-bold text-navy mb-1">Butuh bantuan atau ingin extend trial?</h3>
+              <p className="text-sm text-text-secondary mb-4 leading-relaxed">
+                Tanyakan seputar setup, integrasi Studio, atau ajukan perpanjangan masa trial gratis langsung ke tim kami di Discord.
+              </p>
+              <a
+                href="https://discord.gg/B6mgc4JF4"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-semibold text-sm rounded-lg shadow-sm transition-colors no-underline"
+              >
+                <span>Gabung Server Discord</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </div>
+            <p className="text-center text-sm text-text-muted mt-6 mb-0">
               You’ll need a Windows PC with Studio and access to custom apps or connectors in ChatGPT or Claude.
             </p>
           </section>
@@ -134,6 +165,14 @@ export default function Home() {
           <div className="max-w-[960px] mx-auto px-4 h-14 flex items-center justify-between text-xs text-text-secondary">
             <span>Buildly by RBX Royale</span>
             <nav aria-label="Legal" className="flex gap-5">
+              <a
+                href="https://discord.gg/B6mgc4JF4"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-red underline underline-offset-4"
+              >
+                Discord Community
+              </a>
               <Link to="/privacy" className="hover:text-red underline underline-offset-4">Privacy Policy</Link>
               <Link to="/terms" className="hover:text-red underline underline-offset-4">Terms of Service</Link>
             </nav>

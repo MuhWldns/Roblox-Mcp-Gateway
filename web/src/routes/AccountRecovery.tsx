@@ -3,12 +3,13 @@ import { Navigate, useSearchParams } from "react-router";
 import {
   type AdminRecoveryPreview,
   ApiError,
-  UnauthorizedError,
   adminDisconnectDevice,
   adminRecoverIdentity,
   adminRestoreDevice,
   getAdminRecoveryPreview,
 } from "../api/client";
+import { adminLoadState, adminNoAccess } from "../adminAccess";
+import AdminNoAccess from "../components/AdminNoAccess";
 import StatusBadge from "../components/StatusBadge";
 
 export default function AccountRecovery() {
@@ -42,15 +43,11 @@ export default function AccountRecovery() {
       setActionError(null);
     } catch (error) {
       setPreview(null);
-      if (error instanceof UnauthorizedError) {
-        setDenied(true);
-      } else if (error instanceof ApiError && error.status === 403) {
-        setForbidden(true);
-      } else if (error instanceof ApiError && error.status === 404) {
-        setNotFound(true);
-      } else {
-        setFailed(true);
-      }
+      const state = adminLoadState(error);
+      if (state === "denied") setDenied(true);
+      else if (state === "forbidden") setForbidden(true);
+      else if (state === "notfound") setNotFound(true);
+      else setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -84,7 +81,7 @@ export default function AccountRecovery() {
       } else if (error instanceof ApiError && error.status === 404) {
         setActionError("The named user was not found.");
       } else if (error instanceof ApiError && error.status === 403) {
-        setActionError("You do not have administrator access.");
+        setActionError(adminNoAccess);
       } else {
         setActionError("The recovery failed. Please try again.");
       }
@@ -132,9 +129,7 @@ export default function AccountRecovery() {
     return (
       <section data-testid="page-admin-recovery" aria-labelledby="recovery-title">
         <h2 id="recovery-title">Run an identity recovery</h2>
-        <p data-testid="recovery-forbidden" role="alert">
-          You do not have administrator access.
-        </p>
+        <AdminNoAccess testId="recovery-forbidden" />
       </section>
     );
   }

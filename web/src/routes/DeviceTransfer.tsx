@@ -3,10 +3,11 @@ import { Navigate, useSearchParams } from "react-router";
 import {
   type AdminTransferPreview,
   ApiError,
-  UnauthorizedError,
   adminTransferDevice,
   getAdminTransferPreview,
 } from "../api/client";
+import { adminLoadState, adminNoAccess } from "../adminAccess";
+import AdminNoAccess from "../components/AdminNoAccess";
 import StatusBadge from "../components/StatusBadge";
 
 export default function DeviceTransfer() {
@@ -41,15 +42,11 @@ export default function DeviceTransfer() {
       setNewDeviceId("");
     } catch (error) {
       setPreview(null);
-      if (error instanceof UnauthorizedError) {
-        setDenied(true);
-      } else if (error instanceof ApiError && error.status === 403) {
-        setForbidden(true);
-      } else if (error instanceof ApiError && error.status === 404) {
-        setNotFound(true);
-      } else {
-        setFailed(true);
-      }
+      const state = adminLoadState(error);
+      if (state === "denied") setDenied(true);
+      else if (state === "forbidden") setForbidden(true);
+      else if (state === "notfound") setNotFound(true);
+      else setFailed(true);
     } finally {
       setBusy(false);
     }
@@ -82,7 +79,7 @@ export default function DeviceTransfer() {
       } else if (error instanceof ApiError && error.status === 404) {
         setActionError("The named license or device was not found for this user.");
       } else if (error instanceof ApiError && error.status === 403) {
-        setActionError("You do not have administrator access.");
+        setActionError(adminNoAccess);
       } else {
         setActionError("The transfer failed. Please try again.");
       }
@@ -99,9 +96,7 @@ export default function DeviceTransfer() {
     return (
       <section data-testid="page-admin-transfer" aria-labelledby="transfer-title">
         <h2 id="transfer-title">Transfer a license slot</h2>
-        <p data-testid="transfer-forbidden" role="alert">
-          You do not have administrator access.
-        </p>
+        <AdminNoAccess testId="transfer-forbidden" />
       </section>
     );
   }

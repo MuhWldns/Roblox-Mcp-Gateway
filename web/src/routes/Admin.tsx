@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
-import { getAdminUsers, ApiError, UnauthorizedError, type AdminUser } from "../api/client";
+import { getAdminUsers, type AdminUser } from "../api/client";
+import { adminLoadState } from "../adminAccess";
+import AdminNoAccess from "../components/AdminNoAccess";
 
 // Admin is the privileged-tools index. The tools themselves gate on the
 // server: every preview and mutation answers 403 for non-administrators, so
@@ -11,61 +13,80 @@ export default function Admin() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [denied, setDenied] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   async function load(after = "") {
     setBusy(true); setError("");
     try {
       const page = await getAdminUsers(after);
       setUsers(previous => after ? [...previous, ...page.users] : page.users);
       setNext(page.next);
+      setForbidden(false);
     } catch (err) {
-      if (err instanceof UnauthorizedError) setDenied(true);
-      else setError(err instanceof ApiError && err.status === 403 ? "Administrator access required." : "Could not load users. Try again.");
+      const state = adminLoadState(err);
+      if (state === "denied") setDenied(true);
+      else if (state === "forbidden") { setForbidden(true); setError(""); }
+      else setError("Could not load users. Try again.");
     } finally { setBusy(false); }
   }
   useEffect(() => { void load(); }, []);
   if (denied) return <Navigate to="/login" replace />;
+  if (forbidden) return (
+    <section data-testid="page-admin" aria-labelledby="admin-title" className="animate-[pageEnter_200ms_ease]">
+      <h2 id="admin-title" className="m-0 mb-1 text-[1.65rem] font-bold leading-tight tracking-[-0.02em] text-navy">Admin</h2>
+      <div className="mt-4 max-w-2xl">
+        <AdminNoAccess testId="page-admin-forbidden" />
+      </div>
+    </section>
+  );
   return (
     <section data-testid="page-admin" aria-labelledby="admin-title" className="animate-[pageEnter_200ms_ease]">
-      <h2 id="admin-title" className="text-xl font-semibold text-navy mb-1">Admin</h2>
-      <p className="text-text-secondary mb-6 max-w-[70ch]">
-        Select a user, review the action, and confirm. Audit details and state
-        checks are handled automatically—no support-case paperwork required.
-      </p>
-		<Link to="/admin/metrics" className="mb-6 inline-flex min-h-10 items-center rounded-md border border-navy bg-navy px-4 text-sm font-semibold text-white hover:bg-navy-light">Open live metrics</Link>
-      <h3 className="text-lg font-semibold text-navy mb-3">Users</h3>
-      {error && <p role="alert">{error}</p>}
-      {!busy && !error && users.length === 0 && <p>No registered users yet.</p>}
-      <ul className="list-none p-0 mb-6 divide-y divide-border border border-border rounded-lg bg-white">
-        {users.map(user => <li key={user.id} className="p-4 flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <strong>{user.display_name || "Unnamed account"}</strong>
-              <p className="text-sm text-text-secondary break-all m-0">Roblox ID: {user.subject || "Unavailable"} · {user.id}</p>
-            </div>
-            <div className="flex flex-wrap gap-3 text-sm font-semibold">
-              <Link to={`/admin/extension?user_id=${encodeURIComponent(user.id)}`} className="text-navy hover:text-red">Extend trial</Link>
-              <Link to={`/admin/transfer?user_id=${encodeURIComponent(user.id)}`} className="text-navy hover:text-red">Transfer slot</Link>
-              <Link to={`/admin/recovery?user_id=${encodeURIComponent(user.id)}`} className="text-red hover:underline">Revoke access</Link>
-            </div>
+      <div className="border-b border-border pb-5 mb-6">
+        <div className="min-w-0 max-w-[70ch]">
+          <h2 id="admin-title" className="m-0 mb-1 text-[1.65rem] font-bold leading-tight tracking-[-0.02em] text-navy">Admin</h2>
+          <p className="m-0 text-sm text-text-secondary">
+            Select a user, review the action, and confirm. Audit details and state
+            checks are handled automatically—no support-case paperwork required.
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-4 items-start">
+        <section aria-labelledby="admin-users-title" className="panel console-panel overflow-hidden">
+          <div className="flex items-center justify-between gap-4 border-b border-border px-5 pt-4 pb-3">
+            <h3 id="admin-users-title" className="m-0 text-base font-semibold text-navy">Users</h3>
+            <span className="font-mono text-xs tabular-nums text-text-muted" aria-label={`${users.length} users listed`}>
+              {users.length} listed
+            </span>
           </div>
-        </li>)}
-      </ul>
-      {busy && <p role="status">Loading users…</p>}
-      {!busy && (next || error) && <button type="button" onClick={() => void load(next)}>{error ? "Retry" : "Load more users"}</button>}
-      <ul className="list-none p-0 m-0 grid gap-4">
-        <li className="bg-white border border-border rounded-lg p-5">
-          <Link className="text-base font-semibold text-navy hover:text-red transition-colors" to="/admin/transfer">Transfer a license slot</Link>
-          <p className="text-sm text-text-secondary mt-1 mb-0">Move an active paid-license slot from one device to another.</p>
-        </li>
-        <li className="bg-white border border-border rounded-lg p-5">
-          <Link className="text-base font-semibold text-navy hover:text-red transition-colors" to="/admin/recovery">Run an identity recovery</Link>
-          <p className="text-sm text-text-secondary mt-1 mb-0">Revoke every session, connector grant and token, and device credential of an account.</p>
-        </li>
-        <li className="bg-white border border-border rounded-lg p-5">
-          <Link className="text-base font-semibold text-navy hover:text-red transition-colors" to="/admin/extension">Extend a trial</Link>
-          <p className="text-sm text-text-secondary mt-1 mb-0">Move the expiry of an existing trial entitlement later without creating a second trial.</p>
-        </li>
-      </ul>
+          {error && <div role="alert" className="mx-5 mt-4 flex items-center justify-between gap-4 rounded-md border border-red bg-error-bg px-4 py-3 text-sm font-medium text-red"><span>{error}</span><button type="button" onClick={() => void load(next)} className="underline">Retry</button></div>}
+          {!busy && !error && users.length === 0 && <p className="px-5 py-6 text-sm text-text-secondary">No registered users yet.</p>}
+          {users.length > 0 && (
+            <ul className="list-none p-0 m-0 divide-y divide-border">
+              {users.map(user => <li key={user.id} className="px-5 py-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0">
+                    <strong className="block truncate text-sm text-navy">{user.display_name || "Unnamed account"}</strong>
+                    <p className="text-xs text-text-muted break-all m-0 mt-0.5">Roblox ID: {user.subject || "Unavailable"} · {user.id}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] font-semibold">
+                    <Link to={`/admin/extension?user_id=${encodeURIComponent(user.id)}`} className="text-navy hover:text-red">Extend trial</Link>
+                    <Link to={`/admin/transfer?user_id=${encodeURIComponent(user.id)}`} className="text-navy hover:text-red">Transfer slot</Link>
+                    <Link to={`/admin/recovery?user_id=${encodeURIComponent(user.id)}`} className="text-red hover:underline">Revoke access</Link>
+                  </div>
+                </div>
+              </li>)}
+            </ul>
+          )}
+          <div className="px-5 py-4 border-t border-border">
+            {busy && <p role="status" className="m-0 text-sm italic text-text-muted">Loading users…</p>}
+            {!busy && next && <button type="button" onClick={() => void load(next)} className="inline-flex min-h-10 items-center rounded-md border border-border bg-white px-4 text-sm font-semibold text-navy hover:bg-surface-alt">Load more users</button>}
+          </div>
+        </section>
+        <section aria-labelledby="admin-operations-title" className="panel console-panel p-5">
+          <h3 id="admin-operations-title" className="m-0 mb-1 text-base font-semibold text-navy">Operations</h3>
+          <p className="m-0 mb-4 text-[13px] text-text-secondary">User actions above prefill the account. Live gateway load opens below in its own Operations context.</p>
+          <Link to="/admin/metrics" className="inline-flex min-h-10 items-center rounded-md bg-navy px-4 text-sm font-semibold text-white no-underline hover:bg-navy-light">Open live metrics</Link>
+        </section>
+      </div>
     </section>
   );
 }

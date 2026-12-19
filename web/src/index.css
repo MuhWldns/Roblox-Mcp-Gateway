@@ -20,6 +20,15 @@
   --color-error-bg: #FED7D7;
   --color-info: #3B82F6;
   --color-info-bg: #DBEAFE;
+  --color-console: #101828;
+  --color-console-border: #1f2a3d;
+  --color-console-ink: #f2f5f9;
+  --color-console-strong: #ffffff;
+  --color-console-line: rgba(255, 255, 255, 0.12);
+  --color-console-divider: rgba(255, 255, 255, 0.08);
+  --color-console-muted: rgba(255, 255, 255, 0.62);
+  --color-console-soft: rgba(255, 255, 255, 0.85);
+  --color-console-softline: rgba(255, 255, 255, 0.35);
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", Consolas, monospace;
 }
@@ -276,5 +285,204 @@
 
   .legal-copy a:hover {
     color: var(--color-red);
+  }
+}
+
+/* Shared dashboard refinement: keyframes, base, reusable primitives.
+   Routes reference these alongside Tailwind utilities; product copy,
+   test ids, and API behavior are unchanged. */
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialogEnter {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes skeletonPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-surface);
+    color: var(--color-navy);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--color-red);
+    color: white;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-red);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .skip-link {
+    position: fixed;
+    top: -100px;
+    left: 1rem;
+    z-index: 100;
+    padding: 0.625rem 1rem;
+    border-radius: 0.5rem;
+    background: var(--color-navy);
+    color: white;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: top 150ms ease;
+  }
+  .skip-link:focus-visible {
+    top: 1rem;
+  }
+  .panel {
+    background: white;
+    border: 1px solid var(--color-border);
+    border-radius: 0.75rem;
+  }
+  .skeleton {
+    border-radius: 0.375rem;
+    background: var(--color-surface-alt);
+    animation: skeletonPulse 1400ms ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton {
+      animation: none;
+    }
+  }
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1.5rem;
+    background: white;
+    border: 1px dashed var(--color-border);
+    border-radius: 0.75rem;
+  }
+}
+@layer components {
+  .console-ledger {
+    background: var(--color-console);
+    border: 1px solid var(--color-console-border);
+    border-radius: 0.875rem;
+    color: var(--color-console-ink);
+    overflow: hidden;
+  }
+  .console-ledger-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.25rem;
+  }
+  .console-ledger-head {
+    border-bottom: 1px solid var(--color-console-line);
+  }
+  .console-ledger-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-console-strong);
+  }
+  .console-live-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--color-success);
+  }
+  .console-ledger-note {
+    color: var(--color-console-muted);
+  }
+  .console-stat {
+    padding: 1rem 1.25rem 1.1rem;
+    border-top: 1px solid var(--color-console-divider);
+  }
+  .console-stat:nth-child(-n+2) {
+    border-top: 0;
+  }
+  @media (min-width: 1024px) {
+    .console-stat:nth-child(-n+4) {
+      border-top: 0;
+    }
+    .console-stat + .console-stat {
+      border-left: 1px solid var(--color-console-divider);
+    }
+  }
+  @media (max-width: 1023.98px) {
+    .console-stat:nth-child(even) {
+      border-left: 1px solid var(--color-console-divider);
+    }
+  }
+  .console-stat-label {
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-console-muted);
+  }
+  .console-stat-value {
+    margin: 0;
+    font-size: 2rem;
+    line-height: 1;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: var(--color-console-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .console-stat-value--small {
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+  .console-stat-sub {
+    margin-left: 0.5rem;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--color-console-muted);
+  }
+  .console-stat-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    margin-top: 0.45rem;
+    font-size: 0.78rem;
+    font-weight: 650;
+    color: var(--color-console-soft);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--color-console-softline);
+  }
+  .console-stat-link:hover {
+    color: var(--color-console-strong);
+    text-decoration-color: var(--color-console-strong);
+  }
+  .console-panel {
+    border-radius: 0.875rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .console-live-dot {
+      animation: none;
+    }
   }
 }

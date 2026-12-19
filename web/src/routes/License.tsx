@@ -90,6 +90,24 @@ export default function License() {
           </div>
         </section>
       ) : null}
+      {/* Community Support & Trial Extension */}
+      <section aria-label="Support and Community" className="bg-white border border-border rounded-lg p-5 mb-4">
+        <h3 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-2">
+          Bantuan &amp; Extend Trial
+        </h3>
+        <p className="text-sm text-text-secondary mb-3 leading-relaxed">
+          Punya pertanyaan seputar setup, integrasi AI, atau ingin meminta perpanjangan masa trial (trial extension)? Tim kami siap membantu di Discord.
+        </p>
+        <a
+          href="https://discord.gg/B6mgc4JF4"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-[#5865F2] hover:bg-[#4752C4] text-white rounded-md transition-colors no-underline"
+        >
+          <span>Gabung Discord Buildly</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      </section>
 
       {/* Expired trial */}
       {snapshot !== null && trial !== null && !trial.active ? (
