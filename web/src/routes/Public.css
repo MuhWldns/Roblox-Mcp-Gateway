@@ -1,0 +1,38 @@
+.public-auth-page,
+.public-error-page {
+  background: #edf6ff;
+  color: var(--color-buildly-ink);
+  font-family: var(--font-buildly);
+}
+.public-auth-card,
+.public-error-card {
+  border: 1px solid var(--color-buildly-line);
+  border-radius: 16px;
+  box-shadow: 0 16px 45px rgba(35, 71, 106, .1);
+}
+.public-auth-mark { width: 46px; height: 46px; }
+.public-auth-card h1,
+.public-error-card h1 { color: var(--color-buildly-ink); letter-spacing: -.04em; }
+.public-auth-card label { color: var(--color-buildly-ink); }
+.public-auth-card input { border-color: #abc4d9; border-radius: 7px; font-family: var(--font-buildly); }
+.public-auth-card input:focus-visible { outline: 3px solid #5684ad; outline-offset: 2px; }
+.public-auth-card button[type="submit"],
+.public-error-card button { min-height: 44px; border: 1px solid #e7a92f; border-radius: 8px; background: var(--color-buildly-amber); color: var(--color-buildly-ink); font-family: var(--font-buildly); font-weight: 700; box-shadow: 0 2px 0 #e8a72d; }
+.public-auth-card button[type="submit"]:hover,
+.public-error-card button:hover { background: #ffd574; }
+.public-auth-card button:focus-visible,
+.public-error-card button:focus-visible { outline: 3px solid #5684ad; outline-offset: 3px; }
+.public-auth-page [role="alert"] { border: 1px solid #e6aaa3; border-radius: 8px; background: #fff4f1; padding: 11px 13px; color: #8b2b25; }
+.public-error-mark { width: 42px; height: 42px; }
+.public-error-card [aria-hidden="true"] { color: #315b86; }
+.public-auth-page .text-text-secondary,
+.public-error-page .text-text-secondary,
+.public-error-page .text-text-muted { color: var(--color-buildly-muted); }
+.public-auth-page .text-red-hover { color: #8b2b25; }
+.public-auth-page .bg-surface-alt { background: #eaf4fc; }
+.legal-copy a { color: #315b86; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.legal-copy a:hover { color: #142544; }
+@media (max-width: 480px) {
+  .public-auth-card { padding: 25px 20px; }
+  .public-error-card { padding: 27px 22px; }
+}

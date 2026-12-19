@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate } from "react-router";
 import { type StudioView, UnauthorizedError, getStudios } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
+import "./Workspace.css";
 
 // Studios lists the Roblox Studio sessions the account's Bridges have
 // reported, with their live lifecycle state as text.
@@ -117,7 +118,7 @@ export default function Studios() {
     <section
       data-testid="page-studios"
       aria-labelledby="studios-title"
-      className="animate-[pageEnter_200ms_ease]"
+      className="animate-[pageEnter_200ms_ease] workspace-page workspace-studios"
     >
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>

@@ -73,6 +73,7 @@ const meUrl = "GET /api/v1/me";
 const metadataUrl = "GET /api/v1/bridge/download/metadata";
 const csrfUrl = "GET /api/v1/csrf";
 const claimUrl = "GET /api/v1/enrollments/claim";
+const devicesUrl = "GET /api/v1/devices";
 const approveUrl = "POST /api/v1/enrollments/approve";
 
 const freshMe = { user_id: "u1", display_name: "Builder 1516563360", trial: null };
@@ -142,7 +143,7 @@ describe("onboarding web flow", () => {
     expect(screen.getByText("RobloxBridge.exe")).toBeTruthy();
   });
 
-  it("states explicitly that downloading does not start the free trial", async () => {
+  it("does not show trial messaging on the authenticated download page", async () => {
     installFetch({
       [meUrl]: { json: freshMe },
       [metadataUrl]: { json: metadata },
@@ -150,8 +151,9 @@ describe("onboarding web flow", () => {
 
     renderAt("/download", <Download />);
 
-    const notice = await screen.findByTestId("trial-notice");
-    expect(notice.textContent).toMatch(/does not start your free trial/i);
+    await screen.findByTestId("bridge-checksum");
+    expect(screen.queryByTestId("trial-notice")).toBeNull();
+    expect(screen.queryByText(/free trial/i)).toBeNull();
   });
 
   it("confirms device connection with hostname display and CSRF-protected approval", async () => {
@@ -181,10 +183,11 @@ describe("onboarding web flow", () => {
     expect(JSON.parse(approve?.body ?? "{}")).toEqual({ user_code: "rkuc_TEST123" });
   });
 
-  it("shows the first-binding trial state once the device completes its exchange", async () => {
+  it("shows completion after approved claim consumption, regardless of profile trial state", async () => {
     vi.useFakeTimers();
     const calls = installFetch({
       [meUrl]: [{ json: freshMe }, { json: activeTrialMe }],
+      [devicesUrl]: { json: { devices: [{ id: "device-e2e", status: "active" }] } },
       [claimUrl]: [
         { json: { ...claim, status: "pending" } },
         { json: { ...claim, status: "pending" } },
@@ -222,21 +225,40 @@ describe("onboarding web flow", () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
 
-    const trial = screen.getByTestId("trial-state");
-    expect(trial.textContent).toMatch(/free trial active/i);
-    expect(trial.textContent).toMatch(/2026-09-18/);
+    expect(screen.queryByTestId("trial-state")).toBeNull();
+    expect(screen.getByTestId("pairing-complete-status")).toBeTruthy();
     expect(screen.queryByText("Waiting for your computer to finish connecting…")).toBeNull();
 
-    // After exchange completed (404 claim), exactly one additional /me call was made to verify trial.
+    // Claim consumption triggers a profile refresh, which is not itself pairing proof.
     const meCallsFinal = calls.filter((c) => c.path === "/api/v1/me");
     expect(meCallsFinal.length).toBe(2);
 
-    // Ensure polling stops once active trial is received
+    // A verified consumed claim stops polling.
     const callCountAtCompletion = calls.length;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(4500);
     });
     expect(calls.length).toBe(callCountAtCompletion);
+  });
+
+  it("does not report completion when a consumed claim has no matching active device", async () => {
+    vi.useFakeTimers();
+    installFetch({
+      [meUrl]: { json: freshMe },
+      [devicesUrl]: { json: { devices: [] } },
+      [claimUrl]: [{ json: { ...claim, status: "pending" } }, { status: 404 }],
+      [csrfUrl]: { json: { csrf_token: "csrf-token-1" } },
+      [approveUrl]: { status: 204 },
+    });
+    renderAt("/enroll?code=rkuc_TEST123", <Enroll />);
+    await act(async () => { await Promise.resolve(); });
+    fireEvent.click(screen.getByRole("button", { name: /approve/i }));
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(screen.queryByTestId("pairing-complete-status")).toBeNull();
+    expect(screen.getByText("Waiting for your computer to finish connecting…")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60 * 1500); });
+    expect(screen.getByTestId("pairing-timeout-status")).toBeTruthy();
   });
 
   it("transitions from approved to terminal denial when claim status becomes license_required and stops polling", async () => {

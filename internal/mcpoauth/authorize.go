@@ -78,52 +78,55 @@ var consentTemplate = template.Must(template.New("consent").Parse(`<!doctype htm
 <meta name="color-scheme" content="light">
 <title>Connect Roblox Studio to {{.ClientName}}?</title>
 <style>
-:root { color: #1a2332; background: #1a2332; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-* { box-sizing: border-box; }
-::selection { color: #fff; background: #c53030; }
-body { min-height: 100vh; margin: 0; background: #1a2332; }
-main { min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; }
-.consent { width: min(100%, 680px); padding: 36px; border-radius: 14px; background: #fff; box-shadow: 0 18px 50px rgba(8, 15, 27, .32); }
-.brand { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 30px; }
-.brand strong { font-size: 18px; letter-spacing: -.02em; }
-.brand span, .identity { color: #5b6873; font-size: 13px; }
-h1 { max-width: 19ch; margin: 0 0 12px; font-size: 30px; line-height: 1.2; letter-spacing: -.025em; text-wrap: balance; }
-.intro { max-width: 65ch; margin: 0 0 28px; color: #5b6873; line-height: 1.6; }
-.client-id { display: block; margin-top: 8px; color: #5b6873; font: 12px/1.5 "SF Mono", "Fira Code", Consolas, monospace; overflow-wrap: anywhere; }
-section { margin-top: 28px; }
-h2 { margin: 0 0 12px; font-size: 16px; line-height: 1.35; }
-.capabilities { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.capabilities li { position: relative; padding-left: 24px; color: #2d3748; font-size: 14px; line-height: 1.5; }
-.capabilities li::before { content: ""; position: absolute; top: 7px; left: 2px; width: 8px; height: 8px; border-radius: 50%; background: #00b06a; }
-.targets { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-label { display: grid; gap: 7px; color: #2d3748; font-size: 13px; font-weight: 650; }
-select { width: 100%; min-height: 46px; padding: 10px 38px 10px 12px; border: 1px solid #e2e5e9; border-radius: 7px; background: #fff; color: #1a2332; font: inherit; }
-select:focus-visible, button:focus-visible { outline: 3px solid rgba(224, 59, 59, .32); outline-offset: 2px; border-color: #e03b3b; }
-.limit { margin: 12px 0 0; color: #5b6873; font-size: 13px; line-height: 1.55; }
-.unavailable { margin: 14px 0 0; padding: 12px 14px; border: 1px solid #f59e0b; border-radius: 7px; background: #fef3c7; color: #1a2332; font-size: 13px; line-height: 1.5; }
-.actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 32px; }
-button { min-height: 46px; padding: 11px 18px; border-radius: 7px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
-.cancel { border: 1px solid #e2e5e9; background: #fff; color: #1a2332; }
-.cancel:hover { background: #f1f3f5; }
-.connect { border: 1px solid #e03b3b; background: #e03b3b; color: #fff; }
-.connect:hover:not(:disabled) { border-color: #c53030; background: #c53030; }
-.connect:disabled { border-color: #e2e5e9; background: #e2e5e9; color: #8b95a1; cursor: not-allowed; }
+:root { color-scheme: light; --ink:#142544; --sky:#dceeff; --amber:#ffc34f; --muted:#526984; --line:#bfd4e5; --paper:#f8fbff; font-family:"Figtree", "Avenir Next", Avenir, "Segoe UI", sans-serif; color:var(--ink); background:var(--paper); }
+* { box-sizing:border-box; }
+::selection { color:var(--ink); background:var(--sky); }
+body { min-width:320px; min-height:100vh; margin:0; background:radial-gradient(ellipse at 12% 16%,#dceeff99,transparent 34%),radial-gradient(ellipse at 90% 85%,#e5f2e6a6,transparent 33%),var(--paper); }
+main { min-height:100vh; display:grid; place-items:center; padding:42px 20px; }
+.consent { width:min(100%,720px); padding:36px 40px 32px; border:1px solid var(--line); border-radius:14px; background:#fff; box-shadow:0 16px 38px rgba(34,66,93,.12); }
+.brand { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:30px; padding-bottom:16px; border-bottom:1px solid #e2edf4; }
+.brand-lockup { display:flex; align-items:center; gap:10px; }
+.brand-mark { width:36px; height:36px; flex:none; }
+.brand strong { font-size:18px; letter-spacing:-.04em; }
+.brand span, .identity { color:var(--muted); font-size:12px; }
+h1 { max-width:22ch; margin:0 0 12px; font-size:32px; line-height:1.15; letter-spacing:-.045em; text-wrap:balance; }
+.intro { max-width:65ch; margin:0 0 25px; color:var(--muted); font-size:14px; line-height:1.6; }
+.client-id { display:block; margin-top:8px; color:#3f5b76; font:12px/1.5 ui-monospace,Consolas,monospace; overflow-wrap:anywhere; }
+section { margin-top:24px; padding-top:19px; border-top:1px solid #e2edf4; }
+h2 { margin:0 0 12px; font-size:15px; line-height:1.35; letter-spacing:-.015em; }
+.capabilities { display:grid; gap:0; margin:0; padding:0; list-style:none; }
+.capabilities li { position:relative; padding:9px 0 9px 25px; border-bottom:1px solid #edf3f7; color:#304a65; font-size:13px; line-height:1.5; }
+.capabilities li:last-child { border-bottom:0; }
+.capabilities li::before { content:""; position:absolute; top:15px; left:4px; width:8px; height:8px; border:2px solid #4d9b70; border-radius:50%; background:#e4f3e7; }
+.targets { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+label { display:grid; gap:7px; color:#304a65; font-size:12px; font-weight:700; }
+select { width:100%; min-height:46px; padding:10px 38px 10px 12px; border:1px solid #aac3d6; border-radius:8px; background:#fbfdff; color:var(--ink); font:500 13px/1.3 "Figtree", "Avenir Next", Avenir, "Segoe UI", sans-serif; }
+select:focus-visible, button:focus-visible { outline:3px solid #6db9eb; outline-offset:3px; border-color:#477ca4; }
+select:disabled { background:#f0f5f8; color:#627991; cursor:not-allowed; }
+.limit { margin:12px 0 0; color:var(--muted); font-size:12px; line-height:1.55; }
+.unavailable { margin:13px 0 0; padding:12px 14px; border:1px solid #e5bf76; border-radius:8px; background:#fff7e5; color:#58451f; font-size:12px; line-height:1.5; }
+.actions { display:flex; justify-content:flex-end; gap:10px; margin-top:26px; padding-top:18px; border-top:1px solid #e2edf4; }
+button { min-height:44px; padding:10px 17px; border-radius:8px; font:700 13px/1.2 "Figtree", "Avenir Next", Avenir, "Segoe UI", sans-serif; cursor:pointer; transition:background-color 150ms ease,border-color 150ms ease,transform 150ms ease; }
+.cancel { border:1px solid #b8ccdb; background:white; color:var(--ink); }
+.cancel:hover { background:#eff7fc; }
+.connect { border:1px solid #e4a52f; background:var(--amber); color:#263b52; }
+.connect:hover:not(:disabled) { border-color:#d69828; background:#ffd477; transform:translateY(-1px); }
+.connect:disabled { border-color:#cbd9e3; background:#eaf0f4; color:#687d90; cursor:not-allowed; }
 @media (max-width: 600px) {
-  main { align-items: start; padding: 0; }
-  .consent { min-height: 100vh; padding: 24px 20px; border-radius: 0; box-shadow: none; }
-  .brand { margin-bottom: 24px; }
-  h1 { font-size: 26px; }
-  .targets { grid-template-columns: 1fr; }
-  .actions { flex-direction: column-reverse; }
+  main { align-items:start; padding:0; }
+  .consent { min-height:100vh; padding:23px 20px 25px; border:0; border-radius:0; box-shadow:none; }
+  .brand { margin-bottom:23px; }
+  h1 { font-size:27px; }
+  .targets { grid-template-columns:1fr; gap:12px; }
+  .actions { flex-direction:column-reverse; margin-top:22px; }
   button { width: 100%; }
 }
 </style>
 </head>
 <body>
-<!-- THESIS: One exact Roblox Studio target, not a generic permission checklist. OWN-WORLD: RobloxKit navy field, white task surface, red action, system sans. STORY: Confirm identity, understand the fixed package, select device and Studio, connect or cancel. FIRST VIEWPORT: One centered consent surface with decision actions after the target controls. FORM: Focused authorization task inside the established dashboard system. FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance. -->
 <main>
 <form id="consent-form" class="consent" method="POST" action="{{.Action}}">
-<div class="brand"><strong>RobloxKit</strong><span class="identity">Signed in as {{.DisplayName}}</span></div>
+<div class="brand"><div class="brand-lockup"><svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M4 21 19 5l17 15-15 15z" fill="#284d77"/><path d="m19 5 17 15-15 15-7-7z" fill="#79b8d8"/><path d="m15 16 10 1 1 9-10-1z" fill="#ffc34f"/></svg><strong>Buildly</strong></div><span class="identity">Signed in as {{.DisplayName}}</span></div>
 <h1>Connect Roblox Studio to {{.ClientName}}?</h1>
 <p class="intro"><strong>{{.ClientName}}</strong> is requesting access through RobloxKit. Review the fixed capabilities and choose the exact Studio session it may use.<code class="client-id">{{.ClientID}}</code></p>
 <input type="hidden" name="response_type" value="code">

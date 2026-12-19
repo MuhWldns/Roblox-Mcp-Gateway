@@ -11,6 +11,7 @@ import {
 } from "../api/client";
 import ConfirmDialog from "../components/ConfirmDialog";
 import StatusBadge from "../components/StatusBadge";
+import "./Workspace.css";
 
 // Devices lists enrolled Bridges with their current operational state and
 // owner actions. A rotated credential exists only in component memory until
@@ -206,7 +207,7 @@ export default function Devices() {
     <section
       data-testid="page-devices"
       aria-labelledby="devices-title"
-      className="animate-[pageEnter_200ms_ease]"
+      className="animate-[pageEnter_200ms_ease] workspace-page workspace-devices"
     >
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>

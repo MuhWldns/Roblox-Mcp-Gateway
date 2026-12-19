@@ -147,12 +147,16 @@ func TestEnrollmentAndSessionParity(t *testing.T) {
 	in.DeviceID = "d"
 	in.CredentialDigest = sha256.Sum256([]byte("new"))
 	again, _, e := s.BindFirstDevice(ctx, now.Add(time.Hour), in)
-	if e != nil || again.ID != trial.ID || !again.EndsAt.Equal(trial.EndsAt) {
-		t.Fatalf("reclaim %+v %v", again, e)
+	if e != nil || again.ID != "" {
+		t.Fatalf("repeat binding created an entitlement: %+v %v", again, e)
 	}
-	decision, e = s.Authorize(ctx, trial.EndsAt, entitlement.Subject{UserID: "u"})
-	if e != nil || decision.Active {
-		t.Fatalf("expired %+v %v", decision, e)
+	var historicalID string
+	if e = db.QueryRowContext(ctx, `SELECT id FROM trial_entitlements WHERE user_id='u'`).Scan(&historicalID); e != nil || historicalID != "old" {
+		t.Fatalf("repeat binding changed historical trial row: id=%q err=%v", historicalID, e)
+	}
+	decision, e = s.Authorize(ctx, now.AddDate(20, 0, 0), entitlement.Subject{UserID: "u"})
+	if e != nil || !decision.Active || decision.TrialActive {
+		t.Fatalf("personal access years later: %+v %v", decision, e)
 	}
 	ss := NewSessionStore(db)
 	old := sha256.Sum256([]byte("old"))

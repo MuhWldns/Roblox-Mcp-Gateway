@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
+import "./Workspace.css";
 import {
   type LicenseSnapshot,
   type LicenseState,
@@ -51,7 +52,7 @@ export default function License() {
     <section
       data-testid="page-license"
       aria-labelledby="license-title"
-      className="animate-[pageEnter_200ms_ease]"
+      className="animate-[pageEnter_200ms_ease] workspace-page workspace-license"
     >
       <h2 id="license-title" className="text-xl font-semibold text-navy mb-1">
         License
@@ -116,23 +117,19 @@ export default function License() {
         </section>
       ) : null}
 
-      {/* No trial started */}
-      {snapshot !== null && trial === null ? (
+      {/* Personal access applies only when no trial or paid license exists. */}
+      {snapshot !== null && trial === null && license === null ? (
         <section
-          aria-label="Trial not started"
+          aria-label="Personal access"
           className="bg-white border border-border rounded-lg p-5 mb-4"
         >
           <h3 className="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3">
-            Free trial
+            Personal access
           </h3>
-          <h3 className="text-base font-semibold text-navy mb-1">No free trial yet</h3>
           <p className="text-text-muted mb-0">
-            Your 14-day free trial starts only when your first PC is
-            connected.{" "}
             <Link to="/download" className="text-red hover:text-red-hover font-medium">
               Download Buildly Companion
-            </Link>{" "}
-            to get started.
+            </Link>
           </p>
         </section>
       ) : null}

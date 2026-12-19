@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T00:00:00Z",
+  "title": "Design System: Buildly",
+  "extensions": {
+    "colorMeta": {
+      "ink": {"role":"primary","displayName":"Builder Ink","canonical":"#142544","tonalRamp":["#09101c","#101e36","#142544","#294367","#526984","#8ba2b8","#bfd4e5","#f8fbff"]},
+      "sky": {"role":"secondary","displayName":"Cloud Sky","canonical":"#dceeff","tonalRamp":["#102538","#1c3b59","#315b86","#6d9fc5","#a9cce6","#dceeff","#edf7ff","#fbfdff"]},
+      "amber": {"role":"accent","displayName":"Assembly Amber","canonical":"#ffc34f","tonalRamp":["#35240a","#61400e","#96651c","#c18a2d","#e3a92d","#ffc34f","#ffdda0","#fff8e7"]},
+      "green": {"role":"illustration","displayName":"Island Green","canonical":"#68b778","tonalRamp":["#14251a","#24472e","#36764a","#4d995e","#68b778","#91cf9e","#c4e6ca","#f2faf3"]},
+      "muted": {"role":"neutral","displayName":"Workshop Muted","canonical":"#526984","tonalRamp":["#111c29","#25364a","#3c536d","#526984","#8295a9","#b0becc","#d5dee6","#f3f6f8"]},
+      "line": {"role":"border","displayName":"Blueprint Line","canonical":"#bfd4e5","tonalRamp":["#182a38","#355068","#6888a2","#91aec4","#bfd4e5","#d4e3ee","#e8f2f9","#fbfdff"]},
+      "paper": {"role":"background","displayName":"Cloud Paper","canonical":"#f8fbff","tonalRamp":["#142544","#294367","#526984","#8ba2b8","#bfd4e5","#dceeff","#edf7ff","#f8fbff"]}
+    },
+    "shadows": [{"name":"amber-action","value":"0 3px 0 #dfa537","purpose":"Ground primary landing actions."},{"name":"panel-soft","value":"0 5px 12px #33577518","purpose":"Separate connection labels gently from the illustration."}],
+    "motion": [{"name":"standard","value":".22s cubic-bezier(.2,.8,.2,1)","purpose":"Short hover lift for primary actions."}],
+    "breakpoints": [{"name":"mobile","value":"760px"},{"name":"compact","value":"430px"}]
+  },
+  "components": [],
+  "narrative": {
+    "northStar":"Pulau Rakitan",
+    "overview":"Buildly treats the connection between an AI assistant, the Windows Companion, and Roblox Studio as a small world assembled in view. The landing page's isometric island makes the route legible through place, labels, and connecting paths; the dashboard carries that world into a practical workspace.\n\nCloud paper, inky blue type, sky construction lines, amber actions, and layered greens give the product a friendly maker character while keeping operational information readable. The interface uses clear structures and useful proof to explain the connection.",
+    "keyCharacteristics":["An illustrated island is the signature explanation of the product.","Amber marks the primary action and active route details.","Compact labels and calm blue surfaces keep setup information scannable."],
+    "rules":[],
+    "dos":["Do use amber for the primary setup action and active route emphasis.","Do keep the AI → Companion → Studio path clear in the island diagram.","Do preserve visible keyboard focus and reduced-motion behavior."],
+    "donts":["Don't replace the connection illustration with generic card rows.","Don't use color alone to communicate route or connection status.","Don't add heavy shadows that compete with the assembled island."]
+  }
+}

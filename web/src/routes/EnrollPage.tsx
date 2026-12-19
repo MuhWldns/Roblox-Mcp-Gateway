@@ -6,6 +6,7 @@ import {
   ApiError,
   UnauthorizedError,
   approveEnrollment,
+  getDevices,
   getEnrollmentClaim,
   getMe,
 } from "../api/client";
@@ -24,6 +25,8 @@ export default function EnrollPage() {
   const [denied, setDenied] = useState(false);
   const [licenseRequired, setLicenseRequired] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [timedOut, setTimedOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pollTimer = useRef<number | null>(null);
@@ -87,7 +90,7 @@ export default function EnrollPage() {
   // primary signal until Bridge finishes exchange. Avoid fetching /me during pending
   // status; fetch /me only when claim consumption or status change signals exchange completion.
   useEffect(() => {
-    if (!approved || licenseRequired || expired) return;
+    if (!approved || licenseRequired || expired || connected || timedOut) return;
 
     let cancelled = false;
     let attempts = 0;
@@ -155,8 +158,7 @@ export default function EnrollPage() {
           }
 
           const isPendingOrApproved =
-            claimResult !== null &&
-            (claimResult.status === "pending" || claimResult.status === "approved");
+            claimResult !== null && (claimResult.status === "pending" || claimResult.status === "approved");
 
           if (claimConsumed || (claimResult !== null && !isPendingOrApproved)) {
             try {
@@ -164,7 +166,6 @@ export default function EnrollPage() {
               if (cancelled) return;
               if (meResult) {
                 setMe(meResult);
-                if (meResult) return;
               }
             } catch (meErr) {
               if (cancelled) return;
@@ -178,6 +179,18 @@ export default function EnrollPage() {
               }
               // Transient me fetch failure
             }
+            if (claimConsumed) {
+              try {
+                const devices = await getDevices();
+                if (cancelled) return;
+                if (devices.devices.some((device) => device.id === claim?.device_id && device.status === "active")) {
+                  setConnected(true);
+                  return;
+                }
+              } catch {
+                // Inventory can lag exchange; keep polling until the bounded timeout.
+              }
+            }
           }
         }
       } catch {
@@ -187,6 +200,7 @@ export default function EnrollPage() {
       if (cancelled) return;
 
       if (attempts >= pollLimit) {
+        setTimedOut(true);
         if (pollTimer.current !== null) {
           window.clearTimeout(pollTimer.current);
           pollTimer.current = null;
@@ -210,30 +224,37 @@ export default function EnrollPage() {
         pollTimer.current = null;
       }
     };
-  }, [approved, licenseRequired, expired, code]);
+  }, [approved, licenseRequired, expired, connected, timedOut, code, claim]);
 
   if (denied) {
-    return <Navigate to={`/login?${new URLSearchParams({ next: `/enroll?${new URLSearchParams({ code })}` })}`} replace />;
+    return (
+      <Navigate
+        to={`/login?${new URLSearchParams({ next: `/enroll?${new URLSearchParams({ code })}` })}`}
+        replace
+      />
+    );
   }
   if (me === null) {
-    return <p role="status" className="text-text-muted italic">Loading account…</p>;
+    return (
+      <p role="status" className="text-buildly-muted italic">
+        Loading account…
+      </p>
+    );
   }
 
   return (
-    <section
-      data-testid="page-enroll"
-      aria-labelledby="enroll-title"
-      className="animate-[pageEnter_200ms_ease]"
-    >
-      <h2 id="enroll-title" className="text-xl font-semibold text-navy mb-1">
+    <section data-testid="page-enroll" aria-labelledby="enroll-title" className="companion-pair">
+      <h1 id="enroll-title" className="text-xl font-semibold text-navy mb-1">
         Connect this computer?
-      </h2>
+      </h1>
       <p className="text-text-secondary mb-2">Signed in as {me.display_name}</p>
       <p className="text-text-secondary mb-6">
-        Check that the computer below is yours. Only approve it if you started this
-        setup. Approve only a computer you recognize and started pairing.
+        Check that the computer below is yours. Only approve it if you started this setup. Approve only a
+        computer you recognize and started pairing.
       </p>
-      <Link to="/setup" className="inline-flex min-h-11 items-center mb-4 underline">Back to setup</Link>
+      <Link to="/setup" className="inline-flex min-h-11 items-center mb-4 underline">
+        Back to setup
+      </Link>
 
       {!approved ? (
         <>
@@ -255,12 +276,12 @@ export default function EnrollPage() {
                 onChange={(event) => setCode(event.target.value)}
                 placeholder="rkuc_…"
                 autoComplete="off"
-                className="min-w-0 flex-1 text-base text-navy bg-white border border-border rounded-md px-3 py-2 focus:outline-none focus:border-red focus:shadow-[0_0_0_3px_var(--color-red-light)]"
+                className="min-w-0 flex-1 text-base text-navy bg-white border border-border rounded-md px-3 py-2 focus:outline-none focus:border-buildly-ink"
               />
               <button
                 type="submit"
                 disabled={busy || code.trim().length === 0}
-                className="px-4 py-2 text-sm font-medium bg-navy text-white rounded-md hover:bg-navy-light disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="px-4 py-2 text-sm font-medium companion-action disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 Show computer
               </button>
@@ -268,22 +289,34 @@ export default function EnrollPage() {
           </form>
 
           {error ? (
-            <p role="alert" className="bg-error-bg text-red border border-red rounded-md px-4 py-3 text-sm font-medium mb-4">
+            <p
+              role="alert"
+              className="bg-error-bg text-red border border-red rounded-md px-4 py-3 text-sm font-medium mb-4"
+            >
               {error}
             </p>
           ) : null}
 
           {claim !== null ? (
-            <section aria-label="Computer requesting connection" className="bg-white border border-border rounded-lg p-6">
+            <section
+              aria-label="Computer requesting connection"
+              className="bg-white border border-border rounded-lg p-6"
+            >
               <h3 className="text-base font-semibold text-navy mb-4">Review this computer</h3>
               <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm mb-5">
-                <dt className="text-text-muted">Computer name</dt>
-                <dd data-testid="device-hostname" className="text-navy font-semibold break-words">{claim.hostname}</dd>
-                <dt className="text-text-muted">Platform</dt>
-                <dd data-testid="device-platform" className="text-navy break-words">{claim.platform}</dd>
-                <dt className="text-text-muted">Companion version</dt>
-                <dd data-testid="device-bridge-version" className="text-navy break-words">{claim.bridge_version}</dd>
-                <dt className="text-text-muted">Request expires</dt>
+                <dt className="text-buildly-muted">Computer name</dt>
+                <dd data-testid="device-hostname" className="text-navy font-semibold break-words">
+                  {claim.hostname}
+                </dd>
+                <dt className="text-buildly-muted">Platform</dt>
+                <dd data-testid="device-platform" className="text-navy break-words">
+                  {claim.platform}
+                </dd>
+                <dt className="text-buildly-muted">Companion version</dt>
+                <dd data-testid="device-bridge-version" className="text-navy break-words">
+                  {claim.bridge_version}
+                </dd>
+                <dt className="text-buildly-muted">Request expires</dt>
                 <dd data-testid="device-started-at" className="text-navy break-words">
                   {claim.expires_at.slice(0, 19).replace("T", " ")} UTC
                 </dd>
@@ -292,13 +325,19 @@ export default function EnrollPage() {
                 type="button"
                 onClick={() => void approve()}
                 disabled={busy}
-                className="px-4 py-2 text-sm font-medium bg-red text-white rounded-md hover:bg-red-hover disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="px-4 py-2 text-sm font-medium companion-action disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 Approve computer
               </button>
             </section>
           ) : null}
         </>
+      ) : connected ? (
+        <section data-testid="pairing-complete-status" aria-label="Computer connected" className="bg-white border border-border rounded-lg p-6">
+          <h3 className="text-base font-semibold text-navy mb-2">Computer connected</h3>
+          <p className="text-text-secondary mb-4">Buildly Companion finished connecting this computer.</p>
+          <Link to="/setup" className="inline-flex min-h-11 items-center underline">Continue setup</Link>
+        </section>
       ) : licenseRequired ? (
         <section
           data-testid="license-required-status"
@@ -325,6 +364,11 @@ export default function EnrollPage() {
             Back to setup
           </Link>
         </section>
+      ) : timedOut ? (
+        <section data-testid="pairing-timeout-status" aria-label="Connection still pending" className="bg-white border border-border rounded-lg p-6">
+          <p role="status" className="text-text-secondary mb-4">Buildly Companion hasn’t finished connecting yet. Check that it is still running, then start pairing again if needed.</p>
+          <Link to="/setup" className="inline-flex min-h-11 items-center underline">Back to setup</Link>
+        </section>
       ) : (
         <section
           data-testid="approval-status"
@@ -335,10 +379,15 @@ export default function EnrollPage() {
           <p className="text-text-secondary mb-4">
             Keep Buildly Companion running on your computer to finish connecting.
           </p>
-          <p role="status" className="text-text-muted italic">
+          <p role="status" className="text-buildly-muted italic">
             Waiting for your computer to finish connecting…
           </p>
-          <Link to="/setup" className="inline-flex mt-5 min-h-11 items-center rounded-md bg-red text-white px-5 font-semibold">Continue setup</Link>
+          <Link
+            to="/setup"
+            className="inline-flex mt-5 min-h-11 items-center companion-action px-5 font-semibold"
+          >
+            Continue setup
+          </Link>
         </section>
       )}
     </section>

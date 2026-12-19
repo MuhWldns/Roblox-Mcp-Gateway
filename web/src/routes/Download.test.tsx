@@ -122,7 +122,7 @@ describe("download screen", () => {
     expect(screen.getByText("RobloxBridge.exe")).toBeTruthy();
   });
 
-  it("states explicitly that downloading does not start the free trial", async () => {
+  it("offers setup and no obsolete trial notice for personal use", async () => {
     installFetch({
       [meUrl]: { json: freshMe },
       [metadataUrl]: { json: metadata },
@@ -130,28 +130,25 @@ describe("download screen", () => {
 
     renderAt("/download", <Download />);
 
-    const notice = await screen.findByTestId("trial-notice");
-    expect(notice.textContent).toMatch(/does not start your free trial/i);
+    expect(await screen.findByTestId("download-link")).toBeTruthy();
+    expect(screen.queryByTestId("trial-notice")).toBeNull();
+    expect(screen.getByRole("link", { name: "Already running Companion? Continue setup" }).getAttribute("href")).toBe("/setup");
   });
 
-  it("computes the trial countdown from the server clock, not the client clock", async () => {
+  it("downloads release metadata regardless of historical trial data or browser clock", async () => {
     installFetch({
       [meUrl]: { json: activeTrialMe, headers: serverDateHeader },
       [metadataUrl]: { json: metadata },
     });
-    // The browser clock is a full day ahead of the server. A countdown that
-    // trusted the client clock would report 13 days; only a server-anchored
-    // countdown reports the true 14 remaining days.
+    // Historical trial data stays ignored even when the browser clock differs.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-05T11:00:00Z"));
 
     renderAt("/download", <Download />);
 
-    const countdown = await screen.findByTestId("trial-countdown");
-    expect(countdown.textContent).toMatch(/14 days remaining/);
-    // The window itself is rendered from the server-provided timestamps.
-    const state = screen.getByTestId("trial-state");
-    expect(state.textContent).toMatch(/2026-09-18/);
+    expect(await screen.findByTestId("download-link")).toBeTruthy();
+    expect(screen.getByTestId("bridge-checksum").textContent).toBe("a".repeat(64));
+    expect(screen.queryByTestId("trial-countdown")).toBeNull();
   });
 
   it("never renders token or credential values in the DOM", async () => {

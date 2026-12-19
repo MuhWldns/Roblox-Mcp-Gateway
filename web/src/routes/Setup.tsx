@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { UnauthorizedError } from "../api/client";
 import { getSetupStatus, type SetupStatus } from "../api/setup";
+import "./Workspace.css";
 
 export default function Setup() {
   const location = useLocation();
@@ -76,7 +77,7 @@ export default function Setup() {
   ];
 
   return (
-    <section aria-labelledby="setup-title" className="max-w-3xl">
+    <section aria-labelledby="setup-title" data-testid="page-setup" className="workspace-page workspace-setup">
       <div className="flex flex-wrap items-start justify-between gap-4 mb-8">
         <div>
           <h2 id="setup-title" className="text-3xl font-bold text-navy mb-2">Set up Buildly</h2>

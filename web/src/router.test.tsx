@@ -158,7 +158,7 @@ describe("dashboard shell routing", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/incorrect email or password/i);
     expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe(email);
     expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
-    expect(document.activeElement).toBe(screen.getByLabelText("Password"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Password")));
     expect(click).not.toHaveBeenCalled();
     await submitLogin();
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
@@ -286,14 +286,16 @@ describe("dashboard shell routing", () => {
     expect(approve?.headers["x-csrf-token"]).toBe("csrf-token-1");
   });
 
-  it("keeps the download page and its trial notice working", async () => {
+  it("routes to download metadata and setup without obsolete trial messaging", async () => {
     installFetch({ [meUrl]: { json: freshMe }, [metadataUrl]: { json: metadata } });
 
     await renderShellAt("/download");
 
     expect(await screen.findByText("Download Buildly Companion")).toBeTruthy();
-    const notice = await screen.findByTestId("trial-notice");
-    expect(notice.textContent).toMatch(/does not start your free trial/i);
+    expect((await screen.findByTestId("bridge-version")).textContent).toBe("1.4.2");
+    expect(screen.getByTestId("download-link").getAttribute("href")).toBe("/api/v1/bridge/download");
+    expect(screen.queryByTestId("trial-notice")).toBeNull();
+    expect(screen.getByRole("link", { name: "Already running Companion? Continue setup" }).getAttribute("href")).toBe("/setup");
   });
 
   it("signs out through the logout endpoint and mints a fresh CSRF token on the next session", async () => {

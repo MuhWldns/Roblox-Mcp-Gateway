@@ -8,6 +8,7 @@ import {
   getAdminTransferPreview,
 } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
+import "./Admin.css";
 
 export default function DeviceTransfer() {
   const [params] = useSearchParams();
@@ -76,9 +77,7 @@ export default function DeviceTransfer() {
       setPreview(null);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setActionError(
-          "The account changed since the preview was loaded. Reload the preview and try again.",
-        );
+        setActionError("The account changed since the preview was loaded. Reload the preview and try again.");
       } else if (error instanceof ApiError && error.status === 404) {
         setActionError("The named license or device was not found for this user.");
       } else if (error instanceof ApiError && error.status === 403) {
@@ -119,8 +118,8 @@ export default function DeviceTransfer() {
     <section data-testid="page-admin-transfer" aria-labelledby="transfer-title">
       <h2 id="transfer-title">Transfer a license slot</h2>
       <p>
-        Moves an active paid-license slot from one device to another. The old
-        device's live connection closes before the new binding activates.
+        Moves an active paid-license slot from one device to another. The old device's live connection closes
+        before the new binding activates.
       </p>
       {actionError ? (
         <p role="alert" data-testid="transfer-error">
@@ -147,11 +146,7 @@ export default function DeviceTransfer() {
           value={userId}
           onChange={(event) => setUserId(event.target.value)}
         />
-        <button
-          type="submit"
-          data-testid="transfer-load"
-          disabled={busy || userId.trim().length === 0}
-        >
+        <button type="submit" data-testid="transfer-load" disabled={busy || userId.trim().length === 0}>
           Load preview
         </button>
       </form>
@@ -163,17 +158,15 @@ export default function DeviceTransfer() {
             <ul>
               {preview.devices.map((device) => (
                 <li key={device.id}>
-                  {device.name} ({device.id}){" "}
-                  <StatusBadge status={device.online ? "online" : "offline"} />{" "}
+                  {device.name} ({device.id}) <StatusBadge status={device.online ? "online" : "offline"} />{" "}
                   <StatusBadge status={device.status} />
                 </li>
               ))}
             </ul>
             {preview.license !== null ? (
               <p>
-                License status {preview.license.status} · device slots:{" "}
-                {preview.license.device_slots} · active bindings:{" "}
-                {preview.license.active_bindings}
+                License status {preview.license.status} · device slots: {preview.license.device_slots} ·
+                active bindings: {preview.license.active_bindings}
               </p>
             ) : (
               <p>No active license for this user.</p>

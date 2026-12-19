@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import BuildlyMark from "./BuildlyMark";
+import "../routes/Public.css";
 
 interface LegalLayoutProps {
   title: string;
@@ -12,19 +14,18 @@ export const legalContactEmail = "support@rbxskuy.web.id";
 
 export default function LegalLayout({ title, description, children }: LegalLayoutProps) {
   return (
-    <div className="min-h-screen bg-surface text-navy">
-      <header className="bg-navy text-white border-b border-navy-light">
+    <div className="min-h-screen bg-buildly-paper text-buildly-ink font-buildly">
+      <header className="border-b border-buildly-line bg-buildly-paper">
         <div className="max-w-[1120px] mx-auto px-6 py-5 flex items-center justify-between gap-6 max-sm:px-4">
-          <Link to="/login" className="flex items-center gap-2 font-bold tracking-tight text-lg text-white no-underline">
-            <span className="w-6 h-6 rounded bg-red flex items-center justify-center text-xs text-white">B</span>
+          <Link to="/" className="flex items-center gap-2 font-bold tracking-tight text-lg text-buildly-ink no-underline">
+            <BuildlyMark className="w-8 h-8" />
             <span>Buildly</span>
-            <span className="text-[10px] font-semibold text-white/50 tracking-wider">BY RBX</span>
           </Link>
           <nav aria-label="Legal documents" className="flex items-center gap-5 text-sm">
-            <Link to="/privacy" className="inline-flex min-h-11 items-center px-2 -mx-2 text-white/70 hover:text-white underline-offset-4">
+            <Link to="/privacy" className="inline-flex min-h-11 items-center px-2 -mx-2 text-buildly-muted hover:text-buildly-ink underline-offset-4">
               Privacy
             </Link>
-            <Link to="/terms" className="inline-flex min-h-11 items-center px-2 -mx-2 text-white/70 hover:text-white underline-offset-4">
+            <Link to="/terms" className="inline-flex min-h-11 items-center px-2 -mx-2 text-buildly-muted hover:text-buildly-ink underline-offset-4">
               Terms
             </Link>
           </nav>
@@ -45,9 +46,9 @@ export default function LegalLayout({ title, description, children }: LegalLayou
           <div className="legal-copy">{children}</div>
         </article>
 
-        <aside className="sticky top-8 border-t-2 border-red pt-4 max-lg:static max-lg:max-w-[74ch]" aria-label="Document information">
+        <aside className="sticky top-8 border-t border-buildly-line pt-4 max-lg:static max-lg:max-w-[74ch]" aria-label="Document information">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-text-secondary mb-2">Contact</p>
-          <p className="text-sm font-medium text-navy break-all m-0">
+          <p className="text-sm font-medium text-buildly-ink break-all m-0">
             {legalContactEmail}
           </p>
           <p className="text-xs leading-relaxed text-text-secondary mt-4 mb-0">
@@ -56,12 +57,12 @@ export default function LegalLayout({ title, description, children }: LegalLayou
         </aside>
       </main>
 
-      <footer className="border-t border-border bg-white">
+      <footer className="border-t border-buildly-line bg-white">
         <div className="max-w-[1120px] mx-auto px-6 py-6 flex items-center justify-between gap-4 text-sm text-text-secondary max-sm:px-4 max-sm:flex-col max-sm:items-start">
           <span>© 2026 Buildly by RBX</span>
           <div className="flex gap-5">
-            <Link to="/privacy" className="inline-flex min-h-11 items-center hover:text-red underline-offset-4">Privacy</Link>
-            <Link to="/terms" className="inline-flex min-h-11 items-center hover:text-red underline-offset-4">Terms</Link>
+            <Link to="/privacy" className="inline-flex min-h-11 items-center text-buildly-muted hover:text-buildly-ink underline-offset-4">Privacy</Link>
+            <Link to="/terms" className="inline-flex min-h-11 items-center text-buildly-muted hover:text-buildly-ink underline-offset-4">Terms</Link>
           </div>
         </div>
       </footer>

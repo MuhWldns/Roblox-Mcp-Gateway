@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./assets/fonts/figtree-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("./assets/fonts/figtree-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* RobloxKit — Creator Hub design system tokens */
 @theme {
   --color-navy: #1A2332;
@@ -22,6 +40,88 @@
   --color-info-bg: #DBEAFE;
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "SF Mono", "Fira Code", "Fira Mono", "Roboto Mono", Consolas, monospace;
+  --font-buildly: "Figtree", var(--font-sans);
+  --color-buildly-ink: #142544;
+  --color-buildly-sky: #dceeff;
+  --color-buildly-amber: #ffc34f;
+  --color-buildly-muted: #526984;
+  --color-buildly-line: #bfd4e5;
+  --color-buildly-paper: #f8fbff;
+}
+
+/* Shared navigation shell: scoped so existing route-specific styles keep their own palette. */
+.buildly-shell {
+  min-height: 100vh;
+  color: var(--color-buildly-ink);
+  background: var(--color-buildly-paper);
+  font-family: var(--font-buildly);
+  -webkit-font-smoothing: antialiased;
+}
+.buildly-topbar {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  height: 68px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--color-buildly-line);
+  background: rgba(248, 251, 255, .96);
+  padding: 0 30px;
+  backdrop-filter: blur(12px);
+}
+.buildly-brand { display: inline-flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; }
+.buildly-brand-mark { width: 34px; height: 34px; flex: none; }
+.buildly-brand-copy { display: grid; gap: 1px; }
+.buildly-brand-copy strong { font-size: 18px; line-height: 1; font-weight: 800; letter-spacing: -.045em; }
+.buildly-brand-copy small { color: #637893; font-size: 8px; line-height: 1.3; font-weight: 750; letter-spacing: .15em; }
+.buildly-topbar-tools { display: flex; align-items: center; gap: 15px; }
+.buildly-user { max-width: 220px; overflow: hidden; color: var(--color-buildly-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.buildly-signout { min-height: 34px; border: 1px solid var(--color-buildly-line); border-radius: 7px; background: white; padding: 0 12px; color: var(--color-buildly-ink); font: 600 12px var(--font-buildly); cursor: pointer; }
+.buildly-signout:hover { background: var(--color-buildly-sky); }
+.buildly-frame { display: flex; min-height: calc(100vh - 68px); }
+.buildly-sidebar { position: sticky; top: 68px; display: flex; width: 226px; height: calc(100vh - 68px); flex: 0 0 226px; flex-direction: column; border-right: 1px solid var(--color-buildly-line); background: #f4f9ff; padding: 23px 14px 14px; }
+.buildly-nav { display: flex; flex: 1; flex-direction: column; gap: 3px; }
+.buildly-nav-label { margin: 0 10px 10px; color: #637893; font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+.buildly-nav-link { position: relative; display: flex; min-height: 39px; align-items: center; gap: 11px; border-radius: 7px; padding: 0 10px; color: #435873; font-size: 13px; font-weight: 580; text-decoration: none; transition: background-color 140ms ease, color 140ms ease; }
+.buildly-nav-link svg { width: 17px; height: 17px; flex: none; color: #6b8099; }
+.buildly-nav-link:hover { background: #e8f3ff; color: var(--color-buildly-ink); }
+.buildly-nav-link.is-active { background: #dceeff; color: #142544; font-weight: 700; }
+.buildly-nav-link.is-active svg { color: #315b86; }
+.buildly-nav-link.is-active::after { position: absolute; right: 9px; width: 5px; height: 5px; border-radius: 50%; background: #e3a92d; content: ""; }
+.buildly-nav-meta { margin-left: auto; border: 1px solid #bfd4e5; border-radius: 4px; padding: 2px 5px; color: #526984; font-size: 9px; font-weight: 700; }
+.buildly-admin-links { display: grid; gap: 2px; margin: -1px 0 5px 27px; padding-left: 8px; border-left: 1px solid #bfd4e5; }
+.buildly-nav-link.buildly-nav-child { min-height: 32px; padding-left: 9px; font-size: 11px; }
+.buildly-nav-link.buildly-nav-child.is-active::after { right: 8px; width: 4px; height: 4px; }
+.buildly-sidebar-footer { border-top: 1px solid var(--color-buildly-line); padding-top: 13px; }
+.buildly-account { display: flex; align-items: center; gap: 9px; padding: 2px 6px 12px; }
+.buildly-avatar { display: grid; width: 27px; height: 27px; flex: none; place-items: center; border: 1px solid #bfd4e5; border-radius: 50%; background: #e1effb; color: #284d77; font-size: 11px; font-weight: 750; }
+.buildly-account-name { overflow: hidden; color: #314762; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.buildly-legal { display: flex; gap: 15px; padding: 4px 7px 0; }
+.buildly-legal a { color: #637893; font-size: 10px; text-decoration: none; }
+.buildly-legal a:hover { color: var(--color-buildly-ink); text-decoration: underline; text-underline-offset: 3px; }
+.buildly-main { width: min(100%, 1440px); min-width: 0; margin: 0 auto; padding: 34px clamp(20px, 3.4vw, 48px) 56px; }
+.buildly-menu-toggle { display: none; }
+.buildly-shell :where(a, button):focus-visible { outline: 3px solid #4d86ba; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .buildly-topbar { height: 62px; padding: 0 17px; }
+  .buildly-brand-mark { width: 31px; height: 31px; }
+  .buildly-brand-copy strong { font-size: 17px; }
+  .buildly-user { display: none; }
+  .buildly-signout { min-height: 44px; padding: 0 11px; font-size: 12px; white-space: nowrap; }
+  .buildly-menu-toggle { display: flex; width: 44px; height: 44px; flex: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--color-buildly-line); border-radius: 7px; background: white; cursor: pointer; }
+  .buildly-menu-toggle span { width: 15px; height: 1.5px; border-radius: 2px; background: #284d77; }
+  .buildly-frame { min-height: calc(100vh - 62px); }
+  .buildly-sidebar { position: fixed; z-index: 25; top: 62px; bottom: 0; left: 0; width: min(290px, 86vw); height: auto; visibility: hidden; pointer-events: none; transform: translateX(-105%); transition: transform 180ms ease-out, visibility 180ms; box-shadow: 9px 0 24px rgba(20, 37, 68, .08); }
+  .buildly-sidebar.is-open { visibility: visible; pointer-events: auto; transform: translateX(0); }
+  .buildly-main { padding: 24px 17px 40px; }
+}
+@media (max-width: 390px) {
+  .buildly-brand-copy { white-space: nowrap; }
+  .buildly-topbar-tools { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .buildly-nav-link, .buildly-sidebar { transition-duration: .01ms; }
 }
 
 @layer components {
@@ -188,7 +288,7 @@
     font-size: 0.8125rem;
   }
 
-  [data-testid$="-error"],
+  [role="alert"][data-testid$="-error"],
   [data-testid$="-forbidden"] {
     margin-block: 1rem;
     padding: 0.75rem 1rem;

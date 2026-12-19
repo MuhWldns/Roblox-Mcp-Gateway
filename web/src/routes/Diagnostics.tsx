@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Navigate } from "react-router";
 import { type DiagnosticsResponse, UnauthorizedError, getDiagnostics } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
+import "./Workspace.css";
 
 // Diagnostics renders the service-side summary of the account's gateway
 // resources. It is a read-only view: nothing here mutates state.
@@ -36,7 +37,7 @@ export default function Diagnostics() {
     <section
       data-testid="page-diagnostics"
       aria-labelledby="diagnostics-title"
-      className="animate-[pageEnter_200ms_ease]"
+      className="animate-[pageEnter_200ms_ease] workspace-page workspace-diagnostics"
     >
       <h2 id="diagnostics-title" className="text-xl font-semibold text-navy mb-1">
         Diagnostics

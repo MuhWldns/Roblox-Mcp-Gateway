@@ -1,0 +1,120 @@
+.workspace-page {
+  max-width: 1040px;
+  color: var(--color-buildly-ink);
+  font-family: var(--font-buildly);
+}
+.workspace-page > h2,
+.workspace-page h2[id] { margin: 0 0 7px; color: var(--color-buildly-ink); font-size: clamp(25px, 3vw, 32px); font-weight: 760; letter-spacing: -.04em; line-height: 1.12; }
+.workspace-page > p:first-of-type { max-width: 68ch; margin: 0 0 24px; color: var(--color-buildly-muted); font-size: 14px; line-height: 1.6; }
+.workspace-page h3 { color: var(--color-buildly-ink); letter-spacing: -.025em; }
+.workspace-page :where(button, a, input, select):focus-visible { outline: 3px solid #4f86b6; outline-offset: 3px; }
+.workspace-page button { min-height: 42px; font-family: var(--font-buildly); }
+.workspace-page a { text-underline-offset: 3px; }
+.workspace-page [role="alert"] { border-color: #e6aaa3; border-radius: 9px; background: #fff4f1; color: #8b2b25; }
+.workspace-page [role="status"]:not(.workspace-status) { color: var(--color-buildly-muted); }
+.workspace-page li[data-testid^="device-"],
+.workspace-page li[data-testid^="studio-"],
+.workspace-page li[data-testid^="connector-"],
+.workspace-page [data-testid="license-state"],
+.workspace-page [data-testid="trial-state"],
+.workspace-page [data-testid="upgrade-cta"],
+.workspace-page [aria-label="Free trial"],
+.workspace-page [aria-label="Paid license"] {
+  border: 1px solid var(--color-buildly-line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(36, 71, 106, .045);
+}
+.workspace-page ul { padding: 0; }
+.workspace-page dl { min-width: 0; }
+.workspace-page dt { color: #314762; }
+.workspace-page dd { min-width: 0; color: var(--color-buildly-muted); overflow-wrap: anywhere; }
+.workspace-page :where(input, select) { min-height: 44px; border: 1px solid #abc4d9; border-radius: 7px; background: #fff; color: var(--color-buildly-ink); font: 500 14px var(--font-buildly); }
+.workspace-page :where(input, select):focus { border-color: #5684ad; }
+.workspace-connectors button.bg-red,
+.workspace-devices button.bg-red,
+.workspace-setup .bg-red,
+.workspace-license .bg-red { background: var(--color-buildly-amber); color: var(--color-buildly-ink); border-color: #e7a92f; box-shadow: 0 2px 0 #e8a72d; }
+.workspace-connectors button.bg-red:enabled:hover,
+.workspace-devices button.bg-red:enabled:hover,
+.workspace-setup .hover\:bg-red-hover:hover,
+.workspace-license .hover\:bg-red-hover:hover { background: #ffd574; }
+.workspace-devices a.text-red,
+.workspace-setup ol a.text-red,
+.workspace-license a.text-red { color: #315b86; }
+.workspace-setup ol a.hover\:text-red-hover:hover,
+.workspace-license a.hover\:text-red-hover:hover { color: #142544; }
+.workspace-page .bg-navy { background: linear-gradient(120deg, #e8f4ff, #f4f9ff); color: var(--color-buildly-ink); border: 1px solid var(--color-buildly-line); border-radius: 13px; }
+.workspace-page .text-white\/75 { color: #526984; }
+.workspace-page .text-white { color: var(--color-buildly-ink); }
+.workspace-page .text-text-secondary,
+.workspace-page .text-text-muted { color: var(--color-buildly-muted); }
+.workspace-page .border-border { border-color: var(--color-buildly-line); }
+.workspace-page .bg-white { background-color: #fff; }
+.workspace-page .bg-surface-alt { background-color: #eaf4fc; }
+.workspace-page .bg-success-bg { background-color: #e8f5e9; }
+.workspace-page .text-success { color: #28643a; }
+.workspace-page .bg-warning-bg { background-color: #fff4d9; }
+.workspace-page .text-warning { color: #81520c; }
+.workspace-page .bg-error-bg { background-color: #fff1ed; }
+.workspace-page .text-info { color: #315e86; }
+.workspace-page .bg-info-bg { background-color: #eaf4fc; }
+.workspace-page .buildly-status { min-height: 25px; border: 1px solid #c7dce9; border-radius: 999px; padding: 3px 9px; background: #edf6fc; color: #365b78; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.workspace-page .buildly-status.text-success { border-color: #b9d9bf; background: #eaf5eb; color: #28643a; }
+.workspace-page .buildly-status.text-warning { border-color: #ecd39a; background: #fff5dd; color: #81520c; }
+.workspace-page .buildly-status.text-red { border-color: #e7c0ba; background: #fff2ef; color: #8b2b25; }
+.workspace-page [aria-label="Free trial"],
+.workspace-page [aria-label="Paid license"] { padding: 22px; margin-bottom: 16px; }
+.workspace-page [aria-label="Free trial"] h3,
+.workspace-page [aria-label="Paid license"] h3 { color: #5b7190; font-size: 11px; letter-spacing: .12em; }
+.workspace-setup .bg-navy { margin-bottom: 27px; padding: 25px 28px; }
+.workspace-setup ol { border-color: var(--color-buildly-line); }
+.workspace-setup ol > li { gap: 17px; padding: 20px 4px; }
+.workspace-setup ol > li > span:first-child { width: 34px; height: 34px; border: 1px solid #a9c7dc; background: #e8f4ff; color: #294e73; }
+.workspace-setup ol > li > span:first-child.bg-success { border-color: #6ba77b; background: #e7f3e9; color: #28643a; }
+.workspace-setup ol h3 { font-size: 17px; }
+.workspace-setup ol p { color: var(--color-buildly-muted); font-size: 14px; line-height: 1.6; }
+.workspace-setup ol a { color: #355e84; }
+.workspace-setup > div:first-child a { color: #355e84; font-weight: 650; }
+.workspace-devices li[data-testid^="device-"] > div:first-child,
+.workspace-studios li[data-testid^="studio-"] > div:first-child,
+.workspace-connectors li[data-testid^="connector-"] > div:first-child { align-items: center; }
+.workspace-devices li[data-testid^="device-"] dl,
+.workspace-diagnostics [data-testid^="diagnostic-device-"] dl { grid-template-columns: minmax(130px, .38fr) minmax(0, 1fr); column-gap: 18px; row-gap: 7px; }
+.workspace-devices li[data-testid^="device-"] dt,
+.workspace-devices li[data-testid^="device-"] dd { padding-top: 2px; font-size: 12px; line-height: 1.5; }
+.workspace-studios li[data-testid^="studio-"] { padding: 21px; }
+.workspace-connectors li[data-testid^="connector-"] { padding: 21px; }
+.workspace-connectors li[data-testid^="connector-"] p { color: #526984; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.workspace-connectors li[data-testid^="connector-"] select { max-width: 100%; }
+.workspace-license [data-testid="trial-remaining"] { color: #284d77; font-size: clamp(30px, 5vw, 42px); letter-spacing: -.04em; }
+.workspace-license dl { grid-template-columns: minmax(130px, .38fr) minmax(0, 1fr); gap: 9px 18px; font-size: 13px; }
+.workspace-diagnostics > div.grid { gap: 12px; }
+.workspace-diagnostics > div.grid > div { border: 1px solid var(--color-buildly-line); border-radius: 11px; background: white; padding: 18px; }
+.workspace-diagnostics > div.grid dt { color: #526984; font-size: 10px; letter-spacing: .1em; }
+.workspace-diagnostics > div.grid dd { font-size: 22px; }
+[data-testid="confirm-dialog"] { border: 1px solid var(--color-buildly-line); border-radius: 13px; box-shadow: 0 18px 55px rgba(20, 37, 68, .2); font-family: var(--font-buildly); }
+[data-testid="confirm-dialog"] h2 { color: var(--color-buildly-ink); letter-spacing: -.035em; }
+[data-testid="confirm-dialog"] button { min-height: 44px; border-color: var(--color-buildly-line); border-radius: 7px; font-family: var(--font-buildly); }
+[data-testid="confirm-dialog"] button:last-child { border-color: #b9453e; background: #b9453e; color: #fff; }
+@media (max-width: 640px) {
+  .workspace-page > p:first-of-type { font-size: 13px; }
+  .workspace-page li[data-testid^="device-"], .workspace-page li[data-testid^="studio-"], .workspace-page li[data-testid^="connector-"] { padding: 15px; }
+  .workspace-page li[data-testid^="device-"] > div:first-child,
+  .workspace-page li[data-testid^="studio-"] > div:first-child,
+  .workspace-page li[data-testid^="connector-"] > div:first-child { align-items: flex-start; flex-direction: column; }
+  .workspace-devices li[data-testid^="device-"] dl,
+  .workspace-diagnostics [data-testid^="diagnostic-device-"] dl,
+  .workspace-license dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .workspace-devices li[data-testid^="device-"] dd,
+  .workspace-diagnostics [data-testid^="diagnostic-device-"] dd,
+  .workspace-license dl dd { margin-bottom: 8px; }
+  .workspace-setup ol > li { align-items: flex-start; }
+  .workspace-setup .bg-navy { padding: 20px; }
+  [data-testid="confirm-dialog"] { max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px; }
+  [data-testid="confirm-dialog"] > div:last-child { flex-wrap: wrap; }
+  [data-testid="confirm-dialog"] button { flex: 1 1 140px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace-page *, [data-testid="confirm-dialog"] * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}

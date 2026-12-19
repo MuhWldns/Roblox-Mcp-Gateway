@@ -13,6 +13,7 @@ import {
 } from "../api/client";
 import ConfirmDialog from "../components/ConfirmDialog";
 import StatusBadge from "../components/StatusBadge";
+import "./Workspace.css";
 
 type ConnectorTarget = { deviceId: string; studioSessionId: string };
 
@@ -142,7 +143,7 @@ export default function Connectors() {
     <section
       data-testid="page-connectors"
       aria-labelledby="connectors-title"
-      className="animate-[pageEnter_200ms_ease]"
+      className="animate-[pageEnter_200ms_ease] workspace-page workspace-connectors"
     >
       <h2 id="connectors-title" className="text-xl font-semibold text-navy mb-1">
         Connectors

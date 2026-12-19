@@ -8,6 +8,7 @@ import {
   getAdminTrialPreview,
 } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
+import "./Admin.css";
 
 export default function TrialExtension() {
   const [params] = useSearchParams();
@@ -105,15 +106,14 @@ export default function TrialExtension() {
     );
   }
 
-  const complete = preview?.trial != null && preview.user_id === userId.trim() &&
-    newEndsAt.trim().length > 0;
+  const complete = preview?.trial != null && preview.user_id === userId.trim() && newEndsAt.trim().length > 0;
 
   return (
     <section data-testid="page-admin-extension" aria-labelledby="extension-title">
       <h2 id="extension-title">Extend a trial</h2>
       <p>
-        Moves the expiry of an existing trial entitlement later. The same
-        entitlement row is updated; no second trial record is created.
+        Moves the expiry of an existing trial entitlement later. The same entitlement row is updated; no
+        second trial record is created.
       </p>
       {actionError ? (
         <p role="alert" data-testid="extension-error">
@@ -140,11 +140,7 @@ export default function TrialExtension() {
           value={userId}
           onChange={(event) => setUserId(event.target.value)}
         />
-        <button
-          type="submit"
-          data-testid="extension-load"
-          disabled={busy || userId.trim().length === 0}
-        >
+        <button type="submit" data-testid="extension-load" disabled={busy || userId.trim().length === 0}>
           Load preview
         </button>
       </form>
@@ -159,8 +155,7 @@ export default function TrialExtension() {
                   <StatusBadge status={preview.trial.active ? "active" : "expired"} />
                 </p>
                 <p>
-                  Started {preview.trial.started_at} · current expiry{" "}
-                  <strong>{preview.trial.ends_at}</strong>
+                  Started {preview.trial.started_at} · current expiry <strong>{preview.trial.ends_at}</strong>
                 </p>
               </>
             ) : (
@@ -168,9 +163,8 @@ export default function TrialExtension() {
             )}
           </div>
           <p data-testid="extension-plan">
-            The trial keeps its identity and start; only the expiry moves to
-            the new UTC timestamp on the same entitlement id. No second trial
-            record is created.
+            The trial keeps its identity and start; only the expiry moves to the new UTC timestamp on the same
+            entitlement id. No second trial record is created.
           </p>
           <form
             onSubmit={(event) => {

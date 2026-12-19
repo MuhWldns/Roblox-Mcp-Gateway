@@ -144,6 +144,16 @@ describe("license screen", () => {
     expect(screen.getByTestId("license-state").textContent).toContain("1");
   });
 
+  it("does not label a paid-only account as personal access", async () => {
+    installFetch({ [licenseUrl]: { json: { ...activeTrialAndLicense, trial: null } } });
+
+    renderAt("/license", <License />);
+
+    await screen.findByTestId("license-state");
+    expect(screen.queryByRole("region", { name: "Personal access" })).toBeNull();
+    expect(screen.getByTestId("license-state").textContent).toMatch(/active/i);
+  });
+
   it("renders owner, subscription, slots, scopes, usage, transfer, and recovery details", async () => {
     installFetch({ [licenseUrl]: { json: activeTrialAndLicense } });
 
@@ -204,14 +214,15 @@ describe("license screen", () => {
     expect(cta.textContent).toMatch(/purchase a license/i);
   });
 
-  it("explains that the trial starts only at first PC connection", async () => {
+  it("shows personal access and a download link when no trial or license exists", async () => {
     installFetch({ [licenseUrl]: { json: nothingStarted } });
 
     renderAt("/license", <License />);
 
-    const notice = await screen.findByText(/No free trial yet/i);
-    expect(notice.tagName).toBe("H3");
-    expect(screen.getByText(/starts only when your first PC/i)).toBeTruthy();
+    const notice = await screen.findByRole("region", { name: "Personal access" });
+    expect(notice.textContent).toContain("Personal access");
+    expect(screen.getByRole("link", { name: "Download Buildly Companion" }).getAttribute("href")).toBe("/download");
+    expect(notice.textContent).not.toMatch(/trial|countdown|days remaining/i);
   });
 
   it("offers no self-unbind, self-rebind, or self-transfer control of any kind", async () => {

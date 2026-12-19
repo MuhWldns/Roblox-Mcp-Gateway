@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import { ApiError, getMe, login, register, UnauthorizedError } from "../api/client";
 import { getSetupDestination } from "../api/setup";
+import BuildlyMark from "../components/BuildlyMark";
+import "./Public.css";
 
 const maxReturnToLength = 4096;
 const workerPreview = import.meta.env.VITE_WORKER_PREVIEW === "true";
@@ -117,21 +119,19 @@ export default function Login() {
   if (status === "authenticated" && (returnTo || destination)) {
     return <Navigate to={returnTo || destination} replace />;
   }
-  if (status === "failed") return <main className="min-h-screen p-8"><p role="alert">Could not check your account. Try again.</p><button type="button" onClick={() => window.location.reload()}>Retry</button></main>;
+  if (status === "failed") return <main className="public-auth-page min-h-screen p-8 grid place-content-center gap-4"><p role="alert">Could not check your account. Try again.</p><button type="button" className="min-h-11 rounded-lg bg-buildly-amber font-bold" onClick={() => window.location.reload()}>Retry</button></main>;
   if (status === "checking" || status === "authenticated") {
     return (
-      <main className="flex items-center justify-center min-h-screen bg-navy p-4">
-        <p role="status" className="text-white/70 text-sm">Checking your account…</p>
+      <main className="public-auth-page flex items-center justify-center min-h-screen p-4">
+        <p role="status" className="text-buildly-muted text-sm">Checking your account…</p>
       </main>
     );
   }
 
   return (
-    <main className="flex items-center justify-center min-h-screen bg-navy p-4">
-      <div className="bg-white rounded-2xl shadow-xl border border-border p-8 sm:p-10 max-w-[420px] w-full text-center">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-red to-red-hover flex items-center justify-center font-extrabold text-white text-xl shadow-md mx-auto mb-4">
-          B
-        </div>
+    <main className="public-auth-page flex items-center justify-center min-h-screen p-4">
+      <div className="public-auth-card bg-white rounded-2xl shadow-xl border border-border p-8 sm:p-10 max-w-[420px] w-full text-center">
+        <BuildlyMark className="public-auth-mark mx-auto mb-4" />
         <h1 className="text-2xl font-bold text-navy tracking-tight mb-1">{registering ? "Create a Buildly account" : "Sign in to Buildly"}</h1>
         <span className="inline-block text-[11px] font-bold text-text-muted uppercase tracking-wider mb-4 bg-surface-alt px-2 py-0.5 rounded border border-border">
           BY RBX ROYALE
@@ -183,8 +183,8 @@ export default function Login() {
         </form>
         <button type="button" disabled={status === "submitting"} onClick={() => { setRegistering(!registering); setSignInError(""); }} className="mt-4 text-sm underline">{registering ? "Already have an account? Sign in" : "New here? Create an account"}</button>
         <nav aria-label="Legal" className="flex justify-center gap-5 mt-6 text-xs text-text-secondary">
-          <Link to="/privacy" className="hover:text-red underline underline-offset-4">Privacy Policy</Link>
-          <Link to="/terms" className="hover:text-red underline underline-offset-4">Terms of Service</Link>
+          <Link to="/privacy" className="hover:text-buildly-ink underline underline-offset-4">Privacy Policy</Link>
+          <Link to="/terms" className="hover:text-buildly-ink underline underline-offset-4">Terms of Service</Link>
         </nav>
       </div>
     </main>

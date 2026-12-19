@@ -10,6 +10,7 @@ import {
   getAdminRecoveryPreview,
 } from "../api/client";
 import StatusBadge from "../components/StatusBadge";
+import "./Admin.css";
 
 export default function AccountRecovery() {
   const [params] = useSearchParams();
@@ -78,9 +79,7 @@ export default function AccountRecovery() {
       setNewIdentityId("");
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
-        setActionError(
-          "The account changed since the preview was loaded. Reload the preview and try again.",
-        );
+        setActionError("The account changed since the preview was loaded. Reload the preview and try again.");
       } else if (error instanceof ApiError && error.status === 404) {
         setActionError("The named user was not found.");
       } else if (error instanceof ApiError && error.status === 403) {
@@ -99,7 +98,9 @@ export default function AccountRecovery() {
     setActionError(null);
     try {
       await adminRestoreDevice(preview.user_id, deviceId);
-      setNotice("Device un-revoked successfully. The operator can now re-enroll or pair it with a fresh code.");
+      setNotice(
+        "Device un-revoked successfully. The operator can now re-enroll or pair it with a fresh code.",
+      );
       const reloaded = await getAdminRecoveryPreview(userId.trim());
       setPreview(reloaded);
     } catch (err) {
@@ -115,7 +116,9 @@ export default function AccountRecovery() {
     setActionError(null);
     try {
       await adminDisconnectDevice(preview.user_id, deviceId);
-      setNotice("Device WebSocket connection disconnected. The Bridge client will reconnect on its next poll/launch.");
+      setNotice(
+        "Device WebSocket connection disconnected. The Bridge client will reconnect on its next poll/launch.",
+      );
       const reloaded = await getAdminRecoveryPreview(userId.trim());
       setPreview(reloaded);
     } catch (err) {
@@ -145,8 +148,8 @@ export default function AccountRecovery() {
     <section data-testid="page-admin-recovery" aria-labelledby="recovery-title">
       <h2 id="recovery-title">Run an identity recovery</h2>
       <p>
-        Revokes every web session, connector grant and token, and device
-        credential of the account and disconnects its live Bridge connections.
+        Revokes every web session, connector grant and token, and device credential of the account and
+        disconnects its live Bridge connections.
       </p>
       {actionError ? (
         <p role="alert" data-testid="recovery-error">
@@ -173,11 +176,7 @@ export default function AccountRecovery() {
           value={userId}
           onChange={(event) => setUserId(event.target.value)}
         />
-        <button
-          type="submit"
-          data-testid="recovery-load"
-          disabled={busy || userId.trim().length === 0}
-        >
+        <button type="submit" data-testid="recovery-load" disabled={busy || userId.trim().length === 0}>
           Load preview
         </button>
       </form>
@@ -188,44 +187,44 @@ export default function AccountRecovery() {
             <p>Acting on {preview.identity?.display_name ?? preview.user_id}</p>
             <p>{preview.devices.length} device(s) registered</p>
             <ul className="list-none p-0 m-0 space-y-2 my-3">
-                {preview.devices.map((device) => (
-                  <li
-                    key={device.id}
-                    className="p-3 bg-surface-alt rounded border border-border flex flex-wrap items-center justify-between gap-3 text-sm"
-                  >
-                    <div>
-                      <span className="font-semibold text-navy mr-2">{device.name}</span>
-                      <span className="text-text-muted">({device.id})</span>
-                      <div className="mt-1 flex items-center gap-2">
-                        <StatusBadge status={device.online ? "online" : "offline"} />
-                        <StatusBadge status={device.status} />
-                      </div>
+              {preview.devices.map((device) => (
+                <li
+                  key={device.id}
+                  className="p-3 bg-surface-alt rounded border border-border flex flex-wrap items-center justify-between gap-3 text-sm"
+                >
+                  <div>
+                    <span className="font-semibold text-navy mr-2">{device.name}</span>
+                    <span className="text-text-muted">({device.id})</span>
+                    <div className="mt-1 flex items-center gap-2">
+                      <StatusBadge status={device.online ? "online" : "offline"} />
+                      <StatusBadge status={device.status} />
                     </div>
-                    <div className="flex gap-2">
-                      {device.online ? (
-                        <button
-                          type="button"
-                          disabled={busy || disconnectingId === device.id}
-                          onClick={() => void handleDisconnectDevice(device.id)}
-                          className="px-3 py-1.5 text-xs font-semibold border border-border rounded bg-white text-navy hover:bg-surface-alt transition-colors"
-                        >
-                          {disconnectingId === device.id ? "Disconnecting…" : "Disconnect"}
-                        </button>
-                      ) : null}
-                      {device.status === "revoked" ? (
-                        <button
-                          type="button"
-                          disabled={busy || restoringId === device.id}
-                          onClick={() => void handleRestoreDevice(device.id)}
-                          className="px-3 py-1.5 text-xs font-semibold border border-red text-red rounded bg-white hover:bg-error-bg transition-colors"
-                        >
-                          {restoringId === device.id ? "Restoring…" : "Un-revoke / Restore"}
-                        </button>
-                      ) : null}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                  </div>
+                  <div className="flex gap-2">
+                    {device.online ? (
+                      <button
+                        type="button"
+                        disabled={busy || disconnectingId === device.id}
+                        onClick={() => void handleDisconnectDevice(device.id)}
+                        className="px-3 py-1.5 text-xs font-semibold border border-border rounded bg-white text-navy hover:bg-surface-alt transition-colors"
+                      >
+                        {disconnectingId === device.id ? "Disconnecting…" : "Disconnect"}
+                      </button>
+                    ) : null}
+                    {device.status === "revoked" ? (
+                      <button
+                        type="button"
+                        disabled={busy || restoringId === device.id}
+                        onClick={() => void handleRestoreDevice(device.id)}
+                        className="px-3 py-1.5 text-xs font-semibold border border-red text-red rounded bg-white hover:bg-error-bg transition-colors"
+                      >
+                        {restoringId === device.id ? "Restoring…" : "Un-revoke / Restore"}
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
             <p>{preview.connectors.length} connector grant(s)</p>
             <ul>
               {preview.connectors.map((connector) => (
@@ -237,9 +236,8 @@ export default function AccountRecovery() {
             </ul>
           </div>
           <p data-testid="recovery-plan">
-            Every web session, connector grant and its access and refresh
-            tokens, and every device credential will be revoked immediately;
-            any live Bridge connection is dropped. The trial window is not
+            Every web session, connector grant and its access and refresh tokens, and every device credential
+            will be revoked immediately; any live Bridge connection is dropped. The trial window is not
             changed.
           </p>
           <form
@@ -248,9 +246,7 @@ export default function AccountRecovery() {
               void submit();
             }}
           >
-            <label htmlFor="recovery-identity">
-              Replacement account identity ID (optional)
-            </label>
+            <label htmlFor="recovery-identity">Replacement account identity ID (optional)</label>
             <input
               id="recovery-identity"
               data-testid="recovery-new-identity"

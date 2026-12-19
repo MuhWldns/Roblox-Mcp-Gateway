@@ -1,4 +1,6 @@
 import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router";
+import BuildlyMark from "../components/BuildlyMark";
+import "./Public.css";
 
 // ErrorPage is the root error boundary for router-level errors. It shows
 // a status code, the error message, and a link back to the dashboard.
@@ -28,8 +30,9 @@ export default function ErrorPage() {
     friendlyMessage = error.message;
   }
   return (
-    <main data-testid="error-page" className="flex items-center justify-center min-h-screen bg-navy p-4">
-      <div className="bg-white rounded-lg shadow-lg p-10 max-w-[420px] w-full text-center">
+    <main data-testid="error-page" className="public-error-page flex items-center justify-center min-h-screen bg-navy p-4">
+      <div className="public-error-card bg-white rounded-lg shadow-lg p-10 max-w-[420px] w-full text-center">
+        <BuildlyMark className="public-error-mark mx-auto mb-5" />
         <p className="text-4xl font-bold text-navy mb-1" aria-hidden="true">{status}</p>
         <h1 className="text-xl font-semibold text-navy mb-2">{title}</h1>
         <p className="text-text-secondary mb-4">{friendlyMessage}</p>

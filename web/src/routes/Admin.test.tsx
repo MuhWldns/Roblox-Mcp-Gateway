@@ -68,15 +68,14 @@ function renderAt(path: string, element: React.ReactElement) {
   );
 }
 
-it("selects a listed user for trial extension without typing an ID", async () => {
-  installFetch({ "GET /api/v1/admin/users": { json: { users: [{ id: "user-picked", display_name: "Builder", subject: "1234" }], next: "" } } });
+it("offers current per-user transfer and revocation actions with the exact user ID", async () => {
+  installFetch({ "GET /api/v1/admin/users": { json: { users: [{ id: "user/picked?x", display_name: "Builder", subject: "1234" }], next: "" } } });
   render(<MemoryRouter initialEntries={["/admin"]}><Routes>
     <Route path="/admin" element={<Admin />} />
-    <Route path="/admin/extension" element={<TrialExtension />} />
   </Routes></MemoryRouter>);
   await screen.findByText("Builder");
-  await userEvent.click(screen.getByRole("link", { name: "Extend trial" }));
-  expect((screen.getByTestId("extension-user-id") as HTMLInputElement).value).toBe("user-picked");
+  expect(screen.getByRole("link", { name: "Transfer slot" }).getAttribute("href")).toBe("/admin/transfer?user_id=user%2Fpicked%3Fx");
+  expect(screen.getByRole("link", { name: "Revoke access" }).getAttribute("href")).toBe("/admin/recovery?user_id=user%2Fpicked%3Fx");
 });
 
 const csrfUrl = "GET /api/v1/csrf";
@@ -114,12 +113,7 @@ const connector = {
   scopes: ["mcp:connect"],
   created_at: "2026-09-02T09:00:00Z",
 };
-const trial = {
-  id: "trial-1",
-  started_at: "2026-09-01T00:00:00Z",
-  ends_at: "2026-09-15T00:00:00Z",
-  active: true,
-};
+const trial = { id: "trial-1", started_at: "2026-09-01T00:00:00Z", ends_at: "2026-09-15T00:00:00Z", active: true };
 
 const transferPreview = {
   user_id: "user-1",
@@ -136,16 +130,40 @@ const recoveryPreview = {
   license,
   version: "b2c3d4e5f6071809",
 };
-const trialPreview = {
-  user_id: "user-1",
-  identity,
-  trial,
-  version: "2026-09-15T00:00:00Z",
-};
+const trialPreview = { user_id: "user-1", identity, trial, version: "2026-09-15T00:00:00Z" };
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("trial extension screen", () => {
+  it("previews the trial and its current expiry", async () => {
+    installFetch({ [trialPreviewUrl]: { json: trialPreview } });
+    renderAt("/admin/extension", <TrialExtension />);
+    await userEvent.type(screen.getByTestId("extension-user-id"), "user-1");
+    await userEvent.click(screen.getByTestId("extension-load"));
+    expect(await screen.findByTestId("extension-preview")).toBeTruthy();
+    expect(screen.getByText("trial-1")).toBeTruthy();
+    expect(screen.getAllByText(/2026-09-15T00:00:00Z/).length).toBeGreaterThan(0);
+    expect((screen.getByTestId("extension-plan").textContent ?? "").toLowerCase()).toContain("same entitlement");
+  });
+
+  it("submits the extension with the CSRF pair and the full payload", async () => {
+    const calls = installFetch({
+      [trialPreviewUrl]: { json: trialPreview },
+      [csrfUrl]: { json: { csrf_token: "admin-csrf-token" } },
+      [extensionUrl]: { status: 204 },
+    });
+    renderAt("/admin/extension", <TrialExtension />);
+    await userEvent.type(screen.getByTestId("extension-user-id"), "user-1");
+    await userEvent.click(screen.getByTestId("extension-load"));
+    await screen.findByTestId("extension-preview");
+    await userEvent.type(screen.getByTestId("extension-new-ends-at"), "2026-09-25T00:00:00Z");
+    await userEvent.click(screen.getByTestId("extension-submit"));
+    await waitFor(() => expect(screen.getByTestId("extension-success")).toBeTruthy());
+    expect(calls.find((call) => call.path === "/api/v1/admin/trial-extensions")?.headers["x-csrf-token"]).toBe("admin-csrf-token");
+  });
 });
 
 describe("admin index", () => {
@@ -155,7 +173,7 @@ describe("admin index", () => {
     expect(screen.getByTestId("page-admin")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Transfer a license slot" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Run an identity recovery" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Extend a trial" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open live metrics" })).toBeTruthy();
   });
 });
 
@@ -299,41 +317,4 @@ describe("account recovery screen", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
   });
-});
-
-describe("trial extension screen", () => {
-  it("previews the trial and its current expiry", async () => {
-    installFetch({ [trialPreviewUrl]: { json: trialPreview } });
-
-    renderAt("/admin/extension", <TrialExtension />);
-    await userEvent.type(screen.getByTestId("extension-user-id"), "user-1");
-    await userEvent.click(screen.getByTestId("extension-load"));
-
-    expect(await screen.findByTestId("extension-preview")).toBeTruthy();
-    expect(screen.getByText("trial-1")).toBeTruthy();
-    expect(screen.getAllByText(/2026-09-15T00:00:00Z/).length).toBeGreaterThan(0);
-    const plan = screen.getByTestId("extension-plan").textContent ?? "";
-    expect(plan.toLowerCase()).toContain("same entitlement");
-  });
-
-  it("submits the extension with the CSRF pair and the full payload", async () => {
-    const calls = installFetch({
-      [trialPreviewUrl]: { json: trialPreview },
-      [csrfUrl]: { json: { csrf_token: "admin-csrf-token" } },
-      [extensionUrl]: { status: 204 },
-    });
-
-    renderAt("/admin/extension", <TrialExtension />);
-    await userEvent.type(screen.getByTestId("extension-user-id"), "user-1");
-    await userEvent.click(screen.getByTestId("extension-load"));
-    await screen.findByTestId("extension-preview");
-
-    await userEvent.type(screen.getByTestId("extension-new-ends-at"), "2026-09-25T00:00:00Z");
-    await userEvent.click(screen.getByTestId("extension-submit"));
-
-    await waitFor(() => expect(screen.getByTestId("extension-success")).toBeTruthy());
-    const post = calls.find((call) => call.path === "/api/v1/admin/trial-extensions");
-    expect(post?.headers["x-csrf-token"]).toBe("admin-csrf-token");
-  });
-
 });

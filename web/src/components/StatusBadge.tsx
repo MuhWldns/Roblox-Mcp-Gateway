@@ -33,7 +33,7 @@ export default function StatusBadge({ status }: StatusBadgeProps) {
     <span
       data-testid="status-badge"
       data-status={status}
-      className={`inline-flex items-center gap-2 text-[13px] font-medium px-2 py-0.5 rounded ${style}`}
+      className={`buildly-status inline-flex items-center gap-2 text-[13px] font-medium px-2 py-0.5 rounded ${style}`}
     >
       {/* The glyph is decorative; the adjacent text carries the meaning. */}
       <span

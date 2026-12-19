@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"robloxkit/cloudflare/runtime/d1driver"
+	"robloxkit/cloudflare/runtime/d1store"
 	"robloxkit/internal/mcpoauth"
 	"robloxkit/internal/session"
 )
@@ -21,9 +22,8 @@ func eligibility(s session.Session, device, studio string, now time.Time) d1driv
 		JOIN devices d ON d.user_id=u.id JOIN studio_sessions s ON s.user_id=u.id AND s.device_id=d.id
 		WHERE w.id=? AND u.id=? AND u.status='active' AND w.revoked_at IS NULL AND w.expires_at>?
 		AND d.id=? AND d.status='active' AND s.id=? AND s.status='active'
-		AND (EXISTS(SELECT 1 FROM trial_entitlements t WHERE t.user_id=u.id AND t.started_at<=? AND t.ends_at>?)
-		OR EXISTS(SELECT 1 FROM licenses l WHERE l.user_id=u.id AND l.status='active'))`,
-		s.ID, s.UserID, now, device, studio, now, now)
+		AND (`+d1store.DeviceAccessSQL+`)`,
+		s.ID, s.UserID, now, device, studio, now)
 }
 
 func codeInsert(c mcpoauth.AuthorizationCode, digest [32]byte) (d1driver.Statement, error) {
